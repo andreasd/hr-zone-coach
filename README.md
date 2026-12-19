@@ -263,6 +263,10 @@ If your folder already has a `plans.json` from before, it won't contain this exa
 
 ---
 
+## Contributing
+
+Fixes and ideas are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to run the app locally with the simulated HR monitor, how to run the tests (`node tests/run.js`, no dependencies) and where things are in `index.html`.
+
 ## Feedback
 
 Found a bug or have an idea? [Open an issue](https://github.com/ysoldak/hr-zone-coach/issues).

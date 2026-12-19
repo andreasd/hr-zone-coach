@@ -669,7 +669,7 @@ function planPos(pl, t) {
 const targetBpm = (z, b) => [b[z[0] - 1], z[1] === 5 ? b[5] : b[z[1]] - 1];
 // Resolve a segment's target for a profile -> { lo, hi, z: [zoneLo, zoneHi], label, narrowed }
 function segTarget(s, p) {
-  const b = zoneBounds(p), t = s.t || { type: 'zones' };
+  const b = zoneBounds(p), t = s.t;
   let lo, hi, label;
   if (t.type === 'pct') { lo = convPct(p, t.range[0]); hi = convPct(p, t.range[1]); label = `${t.range[0]}–${t.range[1]}% ${basisName(p)}`; }
   else if (t.type === 'bpm') { [lo, hi] = t.range; label = 'fixed'; }
