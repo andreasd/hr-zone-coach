@@ -75,6 +75,10 @@ Each zone runs from its own start up to 1 bpm below the next zone's start. Z5 ru
 
 **Calories** are estimated from heart rate, weight, age and sex (Keytel formula). This formula often overestimates for fit people, so each profile has an optional **calorie factor**. To set it, divide a reading you trust from the same session (e.g. a sports watch) by the app's figure. For example, 356 ÷ 466 gives 0.76.
 
+**Zone announcements** are set per profile:
+- **Announce zones** (on by default): beep and voice when you enter a new zone.
+- **Steady window** (15 s by default): the yellow min/max markers on the HR tape show the lowest and highest heart rate in this window. A zone change is announced only when the whole window sits inside the new zone, so riding a zone border doesn't trigger constant announcements. Shorter windows announce sooner. `0` turns the markers off and announces every zone change at once.
+
 ## Plan editor
 
 Click **✎** next to the plan selector. You can't open it during a session.
