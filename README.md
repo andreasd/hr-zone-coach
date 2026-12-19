@@ -20,8 +20,10 @@ There's nothing to install, no account and no server. It's one `index.html` file
    `python3 -m http.server` in this folder, then open <http://localhost:8000>.
 2. **Connect** pairs the strap. The strap must not be connected to another app at the same time.
    **Demo** simulates a realistic workout if you just want to try the app.
-3. Choose a **profile** and a **plan**, then press **▶ Start**. The Space key pauses or resumes, and **F** toggles fullscreen.
-4. **■** (Finish) saves the session. **🕘** opens History.
+3. Choose a **profile** and a **plan**, then press **▶ Start** (or Space).
+   Keys: **Space** starts, pauses or resumes. **Enter** advances to the next plan block. Press it several times to jump ahead, e.g. straight to the cool-down. The ⏭ button next to the block countdown does the same.
+   **F** toggles fullscreen.
+4. **■** (Finish) shows a summary and asks whether to **Save** the session (to History and a CSV in the data folder), **Discard** it, or **Keep going**. Sessions under 30 s can only be discarded. **🕘** opens History.
 
 ## Using it for different sports
 

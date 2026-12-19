@@ -56,6 +56,9 @@
   .pbl { font-size: 11px; letter-spacing: .1em; color: var(--muted); }
   #pbNowName, #pbNextName { font-size: clamp(15px, 2.8vh, 26px); font-weight: 700; }
   #pbNowTarget, #pbNextTarget { font-size: clamp(12px, 1.8vh, 16px); color: var(--muted); }
+  #pbMid { display: flex; align-items: center; gap: 10px; }
+  #pbSkip { visibility: hidden; width: 38px; padding: 7px 0; }
+  #pbSkip.on { visibility: visible; }
   #pbCount { font-size: clamp(26px, 6.5vh, 60px); font-weight: 800; font-variant-numeric: tabular-nums; }
   /* plan overview strip: zone colour (stripes when a block spans zones); an arrow shows which part of its zone the
      target covers: ↓ reaches the zone bottom only, ↑ reaches the zone top only, • neither; no marker = full zone */
@@ -175,7 +178,7 @@
   <span class="sep"></span>
   <button id="startBtn" class="primary" title="Start session (Space)">▶ Start</button>
   <button id="pauseBtn" class="ico" title="Pause (Space)" disabled>⏸</button>
-  <button id="stopBtn" class="ico danger" title="Finish and save session" disabled>■</button>
+  <button id="stopBtn" class="ico danger" title="Finish: save or discard the session" disabled>■</button>
   <span class="sep"></span>
   <button id="histBtn" class="ico" title="History">🕘</button>
   <button id="dirBtn" class="ico" title="Data folder">📁</button>
@@ -188,7 +191,7 @@
 <main>
   <section id="planBar" style="display:none">
     <div id="pbNow"><div class="pbl">NOW</div><div id="pbNowName"></div><div id="pbNowTarget"></div></div>
-    <div id="pbCount"></div>
+    <div id="pbMid"><div id="pbCount"></div><button id="pbSkip" class="ico" title="Advance to the next block (Enter)">⏭</button></div>
     <div id="pbNext"><div class="pbl">NEXT</div><div id="pbNextName"></div><div id="pbNextTarget"></div></div>
     <div id="pbStrip"></div>
   </section>
@@ -243,6 +246,19 @@
     <span class="grow"></span>
     <button id="pCancel">Cancel</button>
     <button id="pSave" class="primary">Save</button>
+  </div>
+</dialog>
+
+<!-- Finish dialog -->
+<dialog id="finishDlg" style="max-width:460px">
+  <h2>Finish session</h2>
+  <p id="finishInfo" style="margin:0 0 6px;font-variant-numeric:tabular-nums"></p>
+  <p id="finishNote" class="hint" style="color:var(--muted);font-size:13px;margin:0"></p>
+  <div class="actions">
+    <button id="finDiscard" class="danger">Discard</button>
+    <span class="grow"></span>
+    <button id="finCancel">Keep going</button>
+    <button id="finSave" class="primary">Save</button>
   </div>
 </dialog>
 
@@ -414,7 +430,12 @@ function applyWarmup(pl, mode) {
   return { ...pl, segs, name: `${pl.name} · ${{ half: 'half', short: '2 min', off: 'no' }[mode]} warm-up` };
 }
 let planCache = {};
+// During/after a session the plan is the session's own copy (blocks may have been skipped).
 function plan() {
+  if (session?.plan && (session.active || session.elapsed > 0)) return session.plan;
+  return configuredPlan();
+}
+function configuredPlan() {
   const key = state.planId + '|' + warmMode();
   if (planCache.key !== key || planCache.src !== PLANS) planCache = { key, src: PLANS, v: applyWarmup(basePlan(), warmMode()) };
   return planCache.v;
@@ -556,6 +577,7 @@ function renderPlan(b) {
   const p = profile(), desc = s => { const t = segTarget(s, p); return `${t.label} · ${t.lo}–${t.hi} bpm${s.spm ? ' · ' + cadenceText(s.spm) : ''}`; };
   const cur = pos.seg ? segTarget(pos.seg, p) : null;
   tape.tg = cur;
+  $('pbSkip').classList.toggle('on', !!pos.seg && session.running);
   if (pos.seg) {
     const nx = pl.segs[pos.i + 1];
     $('pbNowName').textContent = pos.seg.label;
@@ -595,8 +617,22 @@ function fillPlanSel() {
   $('warmSel').value = warmMode();
   $('warmSel').classList.toggle('hidden', !basePlan().segs.some(isWarmup));
 }
-$('planSel').onchange = e => { state.planId = e.target.value; saveState(); lastBlockIdx = -1; fillPlanSel(); render(); };
-$('warmSel').onchange = e => { state.settings.warmup = e.target.value; saveState(); lastBlockIdx = -1; fillPlanSel(); render(); };
+$('planSel').onchange = e => { state.planId = e.target.value; session.plan = null; saveState(); lastBlockIdx = -1; fillPlanSel(); render(); };
+$('warmSel').onchange = e => { state.settings.warmup = e.target.value; session.plan = null; saveState(); lastBlockIdx = -1; fillPlanSel(); render(); };
+// Skip: end the current block now (it keeps the time already spent; a block skipped in its first second is dropped)
+// Press repeatedly to skip several blocks (e.g. straight to the cool-down).
+function skipBlock() {
+  if (!session.running) return;
+  const pl = plan(), pos = pl.segs.length ? planPos(pl, session.elapsed) : null;
+  if (!pos?.seg) return;
+  const done = pos.seg.dur - pos.left, segs = pl.segs.slice();
+  if (done > 0) segs[pos.i] = { ...pos.seg, dur: done }; else segs.splice(pos.i, 1);
+  session.plan = { ...pl, segs };
+  const next = planPos(session.plan, session.elapsed).seg;
+  toast(`Skipped ${pos.seg.label}${next ? ' → ' + next.label : ' (plan complete)'}`);
+  lastBlockIdx = -1; demo.blk = -2;
+  planTick(); render();
+}
 
 // ---------- live HR ----------
 let curHR = null, lastHRAt = 0;
@@ -767,17 +803,44 @@ function etaInfo(hr, b, z) {
 }
 
 // ---------- session ----------
-const session = { running: false, active: false, start: null, elapsed: 0, hr: [], ts: [], blk: [], zoneSecs: [0, 0, 0, 0, 0, 0], kcal: 0 };
+var session = { running: false, active: false, start: null, elapsed: 0, hr: [], ts: [], blk: [], zoneSecs: [0, 0, 0, 0, 0, 0], kcal: 0, plan: null };
 function startSession() {
   if (session.active && !session.running) ensureDirPermission();
   unlockAudio(); demo.blk = -2;
   if (session.active && !session.running) { session.running = true; updateButtons(); requestWake(); return; }
-  Object.assign(session, { running: true, active: true, start: Date.now(), elapsed: 0, hr: [], ts: [], blk: [], zoneSecs: [0, 0, 0, 0, 0, 0], kcal: 0 });
+  Object.assign(session, { running: true, active: true, start: Date.now(), elapsed: 0, hr: [], ts: [], blk: [], zoneSecs: [0, 0, 0, 0, 0, 0], kcal: 0,
+    plan: configuredPlan() });
   ensureDirPermission();   // ask now, while we have a click, so saving at the end works
   lastPeriodic = 0; lastBlockIdx = -1; blockChangedAt = 0; updateButtons(); requestWake();
   if (plan().segs.length) planTick(); else speak('Session started');
 }
 function pauseSession() { session.running = false; updateButtons(); }
+// Discard: end the session without saving anything (no History entry, no CSV).
+function discardSession() {
+  if (!session.active) return;
+  Object.assign(session, { running: false, active: false, elapsed: 0, hr: [], ts: [], blk: [], zoneSecs: [0, 0, 0, 0, 0, 0], kcal: 0, plan: null });
+  updateButtons(); releaseWake(); lastBlockIdx = -1;
+  speak('Session discarded'); toast('Session discarded. Nothing was saved.');
+  render();
+}
+function openFinishDialog() {
+  if (!session.active) return;
+  const vals = session.hr.filter(v => v), avg = vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
+  const pl = plan();
+  $('finishInfo').innerHTML = `<b>${escapeHtml(profile().name)}</b> · ${fmtTime(session.elapsed)}` + (avg ? ` · avg ${avg} · max ${Math.max(...vals)} bpm` : '') +
+    (pl.segs.length ? `<br><span style="color:var(--muted)">${escapeHtml(pl.name)}</span>` : '');
+  const short = session.elapsed < 30;
+  $('finSave').disabled = short;
+  $('finishNote').textContent = short ? 'Sessions under 30 s are not saved. Discard or keep going.'
+    : `Save adds it to History${dirHandle ? ' and writes a CSV to the data folder' : ''}. Discard throws it away.`;
+  $('finishDlg').showModal();
+}
+$('finSave').onclick = () => { $('finishDlg').close(); finishSession(); };
+$('finCancel').onclick = () => $('finishDlg').close();
+$('finDiscard').onclick = () => {
+  if (session.elapsed >= 60 && !confirm(`Discard this ${fmtTime(session.elapsed)} session? It won’t be saved anywhere.`)) return;
+  $('finishDlg').close(); discardSession();
+};
 function finishSession() {
   if (!session.active) return;
   session.running = false; session.active = false; updateButtons(); releaseWake();
@@ -1447,17 +1510,23 @@ $('peSave').onclick = async () => {
   await persistPlansOnSave();
 };
 $('planEditBtn').onclick = () => { if (!session.active) openPlanEditor(); };
+$('pbSkip').onclick = e => { e.currentTarget.blur(); skipBlock(); };
 
 // ---------- wiring ----------
 $('connectBtn').onclick = connect;
 $('demoBtn').onclick = toggleDemo;
 $('startBtn').onclick = startSession;
 $('pauseBtn').onclick = pauseSession;
-$('stopBtn').onclick = () => { if (confirm('Finish and save this session?')) finishSession(); };
+$('stopBtn').onclick = openFinishDialog;
 $('fsBtn').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
 document.addEventListener('keydown', e => {
-  if (document.querySelector('dialog[open]') || e.target.tagName === 'INPUT') return;
-  if (e.code === 'Space') { e.preventDefault(); session.running ? pauseSession() : startSession(); }
+  if (document.querySelector('dialog[open]') || ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) session.running ? pauseSession() : startSession(); }
+  if (e.key === 'Enter') {        // advance: skip to the next plan block (press repeatedly to jump ahead)
+    e.preventDefault(); if (e.repeat || !session.running) return;
+    if (plan().segs.length && planPos(plan(), session.elapsed).seg) skipBlock();
+    else toast('Enter skips to the next block when a plan is running.');
+  }
   if (e.key === 'f') $('fsBtn').click();
 });
 window.addEventListener('beforeunload', e => { if (session.active) { e.preventDefault(); e.returnValue = ''; } });
