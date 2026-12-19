@@ -67,6 +67,12 @@ The file is split into sections marked with comment headers:
 [Open an issue](https://github.com/ysoldak/hr-zone-coach/issues) with the browser and OS, the heart-rate monitor model (or "simulated"), what you did and what happened. A screenshot helps for display problems.
 If a problem shows up in a session file, please don't attach your real data. Describe it, or share a trimmed copy you're comfortable making public.
 
+## Screenshot
+
+`docs/screenshot.jpg` (shown in the README) is made with `./docs/make-screenshot.sh`. It needs python3 and Google Chrome.
+
+The script loads the app in headless Chrome with a made-up profile, starts the simulated HR monitor on the Athlete threshold plan and fast-forwards about 37 minutes, so no real session or personal data is involved. The simulated athlete is random, so run it a few times and keep a picture that's on target. To capture a different moment, pass the number of seconds into the session: `./docs/make-screenshot.sh 900`. The harness itself is `docs/screenshot-harness.js`.
+
 ## Publishing
 
 The `master` branch is served by GitHub Pages at <https://ysoldak.com/hr-zone-coach/>. Anything merged there is live within a minute or two.

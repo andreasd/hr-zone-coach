@@ -6,6 +6,8 @@ There's nothing to install, no account and no server. It's one `index.html` file
 
 **▶ Open the app: <https://ysoldak.com/hr-zone-coach/>** (desktop Chrome or Edge)
 
+![HR Zone Coach mid-way through a threshold workout: heart rate 151 on target in zone 4, the rolling HR tape with the target band, the plan bar and strip, the zone ladder and the session graph](docs/screenshot.jpg)
+
 **Features**
 
 - Large live HR display with the current zone, the zones above and below, and the time to the next zone
