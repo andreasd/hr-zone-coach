@@ -601,12 +601,15 @@ function stripHtml(pl, p, b, curIdx) {
 }
 function renderPlan(b) {
   const pl = plan(), bar = $('planBar');
-  if (!pl.segs.length) { bar.style.display = 'none'; setHint(null); tape.tg = null; return null; }
+  if (!pl.segs.length) { bar.style.display = 'none'; setHint(null); tape.tg = tape.nx = null; return null; }
   bar.style.display = '';
   const total = planTotal(pl), t = session.elapsed, pos = planPos(pl, t);
   const p = profile(), desc = s => { const t = segTarget(s, p); return `${t.label} · ${t.lo}–${t.hi} bpm${s.spm ? ' · ' + cadenceText(s.spm) : ''}`; };
   const cur = pos.seg ? segTarget(pos.seg, p) : null;
   tape.tg = cur;
+  // next block's band, shown on the tape during the last NEXT_LEAD s of this block (skipped if it is the same band)
+  const nxs = pos.seg && pos.left <= NEXT_LEAD ? pl.segs[pos.i + 1] : null, nxt = nxs ? segTarget(nxs, p) : null;
+  tape.nx = nxt && (nxt.lo !== cur.lo || nxt.hi !== cur.hi) ? { lo: nxt.lo, hi: nxt.hi, left: pos.left } : null;
   $('pbSkip').classList.toggle('on', !!pos.seg && session.running);
   if (pos.seg) {
     const nx = pl.segs[pos.i + 1];
@@ -943,7 +946,8 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // ---------- rolling HR tape (compass / altitude style) ----------
 // Scale scrolls under a fixed centre pointer; bottom bar shows zone colours (current zone bright);
 // target band is shaded with bracket markers, or an edge arrow when it is off-screen.
-const tape = { v: null, b: null, tg: null, last: 0 };
+const tape = { v: null, b: null, tg: null, nx: null, last: 0 };
+const NEXT_LEAD = 30;   // next block's band appears on the tape this many seconds ahead
 // Steady window (per profile, default 15 s): min/max markers on the tape, and the span a zone change must fill before it is announced
 const windowMs = (p = profile()) => (p.steadyWindow ?? 15) * 1000;
 function drawTape(ts) {
@@ -977,10 +981,11 @@ function drawTape(ts) {
       c.fillText('Z' + i, x(zl) + 4, H - (H - barY) * .2);
     }
   }
-  // target band: shaded area + brackets
-  const tg = tape.tg;
-  if (tg) {
-    const xl = x(tg.lo - .5), xh = x(tg.hi + .5);
+  // target bands: current one, plus the next block's during the lead time. The next one is dashed and fades in
+  const tg = tape.tg, nx = tape.nx, fr = nx ? Math.max(0, Math.min(1, nx.left / NEXT_LEAD)) : 1;   // 1 → 0 over the lead time
+  const band = (bd, alpha, labelY, dashed) => {
+    c.save(); c.globalAlpha *= alpha; if (dashed) c.setLineDash([5, 4]);
+    const xl = x(bd.lo - .5), xh = x(bd.hi + .5);
     if (xh > 0 && xl < W) {
       c.fillStyle = 'rgba(255,255,255,.13)'; c.fillRect(xl, 0, xh - xl, barY);
       c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.lineJoin = 'round';
@@ -993,9 +998,12 @@ function drawTape(ts) {
     }
     // off-screen: arrow at the edge pointing to the band
     c.font = `700 ${Math.round(H * .26)}px sans-serif`; c.fillStyle = '#fff';
-    if (xh <= 0) { c.textAlign = 'left'; c.fillText(`◀ ${tg.lo}–${tg.hi}`, 6, H * .34); }
-    if (xl >= W) { c.textAlign = 'right'; c.fillText(`${tg.lo}–${tg.hi} ▶`, W - 6, H * .34); }
-  }
+    if (xh <= 0) { c.textAlign = 'left'; c.fillText(`◀ ${bd.lo}–${bd.hi}`, 6, labelY); }
+    if (xl >= W) { c.textAlign = 'right'; c.fillText(`${bd.lo}–${bd.hi} ▶`, W - 6, labelY); }
+    c.restore();
+  };
+  if (tg) band(tg, 1, H * .34);
+  if (nx) band(nx, .15 + .45 * (1 - fr), H * .62, true);   // dashed, fades in from 15% to 60%, never full white
   // min–max of the last 15 s: yellow window over the tick area with markers at both ends
   if (sig) {
     const now = Date.now(), ms = windowMs(), win = ms ? live.filter(p => p.t > now - ms).map(p => p.hr) : [];
