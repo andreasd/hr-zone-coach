@@ -124,6 +124,7 @@ You can still edit `plans.json` by hand. Both use the format below.
 | `within` | no | Only together with `zones`. Narrows the target to part of the zone range. |
 | `spm` | no | Cadence hint, shown and spoken. A bare value such as `"20–22"` is shown as strokes per minute. Include a unit for other sports, e.g. `"85–95 rpm"`. |
 | `note` | no | Short coaching tip, shown in the plan bar. |
+| `messages` | no | On-screen messages during the block, e.g. a reminder to do the talk test. See *Messages* below. |
 | `warmup` | no | `true` marks the segment as a warm-up and `false` means it's never one. If it's left out, a segment whose label starts with "Warm" counts as a warm-up. See *Warm-up option* below. |
 
 ### Setting the target
@@ -175,6 +176,27 @@ This is an absolute target and ignores the profile. Use it for plans written for
 
 - Keep a narrowed range at least **6–8 bpm** wide. HR changes slowly and moves ±2 bpm between beats, so a tighter band shows WORK HARDER and EASE OFF almost constantly.
 - After a change in effort, HR takes 30–60 s to settle. Very short blocks (under 1 minute) with narrow targets usually can't be hit, so use whole zones for those.
+
+### Messages
+
+A segment can show messages on the HR panel at set times. Each message appears with a short chime as a banner with a yellow border, with a countdown in its corner.
+
+```json
+{ "label": "Step 135 bpm", "duration": "3:00", "bpm": [132, 138],
+  "messages": [
+    { "at": "-0:30",
+      "text": "Talk test: say this out loud. Easy, normal or hard?\n«Сегодня я спокойно гребу дома и проверяю, как мне говорить на этом пульсе.»" }
+  ] }
+```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `text` | yes | The message. Use `\n` for a line break (in the plan editor, just press Enter). |
+| `at` | no | When it appears. `"m:ss"` or seconds from the **start** of the block (default `0`), or `"-m:ss"` / negative seconds from the **end**. For example, `"-0:30"` means the last 30 s. |
+| `duration` | no | How long it stays. If left out, it stays until the block ends (for `-` times) or for 15 s. |
+| `speak` | no | `true` makes the voice read the text aloud. Text in Cyrillic is read with a Russian voice. Leave this off for talk tests, because you're the one who should be speaking. |
+
+Messages only appear while a session is running or paused, not in the preview. In the plan editor, click **💬** on a segment row to add, edit or delete its messages.
 
 ### Warm-up option
 

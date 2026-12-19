@@ -102,6 +102,13 @@
   #eta { text-align: center; font-size: clamp(11px, min(1.5vw, 2.3vh), 22px); min-height: 1.3em; color: color-mix(in srgb, var(--text) 80%, transparent); }
   #elapsed { position: absolute; top: 10px; right: 16px; font-size: clamp(16px, min(3vw, 4.5vh), 40px); font-variant-numeric: tabular-nums; font-weight: 600; }
   #elapsed.paused { opacity: .4; }
+  #msgBanner { position: absolute; left: 3%; right: 3%; bottom: 3%; z-index: 3; display: none; flex-direction: column; gap: .6vh;
+    align-items: center; text-align: center; padding: 1.4vh 2vw 1.8vh; border-radius: 14px; background: rgba(13,17,23,.9);
+    border: 2px solid #fde047; box-shadow: 0 0 30px rgba(253,224,71,.35); }
+  #msgBanner.on { display: flex; animation: msgIn .35s ease-out; }
+  @keyframes msgIn { from { transform: translateY(20px); opacity: 0; } }
+  #msgText { font-size: clamp(18px, min(2.9vw, 4.2vh), 40px); font-weight: 700; line-height: 1.3; white-space: pre-line; }
+  #msgLeft { position: absolute; top: 6px; right: 12px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
   #battery { position: absolute; top: 14px; left: 18px; font-size: 14px; color: var(--muted); }
 
   #ladder { display: flex; flex-direction: column-reverse; gap: 4px; position: relative; }
@@ -140,6 +147,8 @@
   table.pe .res { color: var(--muted); min-width: 92px; }
   table.pe .ra button { padding: 3px 7px; font-size: 12px; }
   table.pe .zc { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: middle; }
+  table.pe.msgs { background: rgba(253,224,71,.05); border: 1px solid rgba(253,224,71,.3); border-radius: 8px; margin: 2px 0 6px; }
+  table.pe.msgs th { position: static; background: none; }
   #peChart { width: 100%; height: 150px; display: block; margin-top: 10px; }
   #peInfo { display: flex; gap: 16px; align-items: baseline; margin-top: 8px; font-size: 14px; }
   #peErr { color: #ff7b72; font-size: 13px; white-space: pre-line; }
@@ -198,6 +207,7 @@
   <section id="hero">
     <div id="battery"></div>
     <div id="elapsed">00:00</div>
+    <div id="msgBanner"><div id="msgText"></div><div id="msgLeft"></div></div>
     <div id="hrCol">
       <div id="hrRow"><div id="trend"></div><div id="hr" class="stale">--</div></div>
       <canvas id="tape"></canvas>
@@ -293,7 +303,7 @@
   <div class="pe-wrap">
     <table class="pe">
       <thead><tr><th>#</th><th>Label</th><th>Duration</th><th>Target type</th><th>Target</th><th id="peResHead">BPM</th>
-        <th>Cadence</th><th>Note</th><th>Warm-up</th><th></th></tr></thead>
+        <th>Cadence</th><th>Note</th><th>Warm-up</th><th>Msgs</th><th></th></tr></thead>
       <tbody id="peRows"></tbody>
     </table>
   </div>
@@ -442,13 +452,19 @@ function configuredPlan() {
 }
 // ---- plans.json format: { version, plans: [{ id, name, segments: [{ label, duration: "m:ss" | seconds, zones: 2 | [1, 2], spm?, note? }] }] }
 const fmtDur = d => `${Math.floor(d / 60)}:${String(d % 60).padStart(2, '0')}`;
-const parseDur = d => typeof d === 'number' ? Math.round(d) : /^\s*\d+:\d{1,2}\s*$/.test(String(d)) ? (([m, s]) => +m * 60 + +s)(String(d).split(':')) : NaN;
+const parseDur = d => typeof d === 'number' ? Math.round(d) : /^\s*\d+\s*$/.test(String(d)) ? +d
+  : /^\s*\d+:\d{1,2}\s*$/.test(String(d)) ? (([m, s]) => +m * 60 + +s)(String(d).split(':')) : NaN;
+// message "at": seconds from the block start, or from its end when negative ("-0:30")
+const parseAt = v => typeof v === 'number' ? Math.round(v) : (x => x.startsWith('-') ? -parseDur(x.slice(1)) : parseDur(x))(String(v).trim());
+const fmtAt = a => (a < 0 ? '-' : '') + fmtDur(Math.abs(a));
+const msgToJson = m => ({ at: fmtAt(m.at), ...(m.dur ? { duration: fmtDur(m.dur) } : {}), text: m.text, ...(m.speak ? { speak: true } : {}) });
 function plansToJson(list) {
   return { version: 1, plans: list.filter(p => p.segs.length).map(p => ({ id: p.id, name: p.name,
     segments: p.segs.map(s => ({ label: s.label, duration: fmtDur(s.dur),
       ...(s.t.type === 'pct' ? { pct: s.t.range } : s.t.type === 'bpm' ? { bpm: s.t.range } : { zones: s.z[0] === s.z[1] ? s.z[0] : s.z }),
       ...(s.t.type === 'within' ? { within: s.t.range } : {}),
-      ...(s.spm ? { spm: s.spm } : {}), ...(s.note ? { note: s.note } : {}), ...(typeof s.warmup === 'boolean' ? { warmup: s.warmup } : {}) })) })) };
+      ...(s.spm ? { spm: s.spm } : {}), ...(s.note ? { note: s.note } : {}), ...(typeof s.warmup === 'boolean' ? { warmup: s.warmup } : {}),
+      ...(s.messages?.length ? { messages: s.messages.map(msgToJson) } : {}) })) })) };
 }
 function plansFromJson(o) {
   const plans = [], errors = [], ids = new Set(['free']);
@@ -477,7 +493,19 @@ function plansFromJson(o) {
       }
       if (sj.within != null && kinds[0] !== 'zones') return bad('"within" only works together with "zones"');
       if (sj.warmup != null && typeof sj.warmup !== 'boolean') return bad('"warmup" must be true or false');
+      const messages = [];
+      if (sj.messages != null) {
+        if (!Array.isArray(sj.messages)) return bad('"messages" must be a list');
+        for (const [m, mj] of sj.messages.entries()) {
+          const text = typeof mj?.text === 'string' ? mj.text.trim() : '', at = parseAt(mj?.at ?? 0);
+          const mdur = mj?.duration == null || mj.duration === '' ? null : parseDur(mj.duration);
+          if (!text || !Number.isFinite(at) || (mdur !== null && !(mdur > 0)))
+            return bad(`message ${m + 1}: needs "text", "at" ("m:ss" from the start, "-m:ss" from the end) and an optional positive "duration"`);
+          messages.push({ at, dur: mdur, text, speak: mj.speak === true });
+        }
+      }
       segs.push({ label: String(sj.label || `Block ${k + 1}`), dur, z, t, spm: sj.spm ? String(sj.spm) : '', note: sj.note ? String(sj.note) : '',
+        ...(messages.length ? { messages } : {}),
         ...(typeof sj.warmup === 'boolean' ? { warmup: sj.warmup } : {}) });
     }
     let id = String(pj.id || pj.name).trim(); while (ids.has(id)) id += '_'; ids.add(id);
@@ -767,6 +795,7 @@ function speak(text) {
   if (!state.settings.voice || !window.speechSynthesis) return;
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text); u.volume = state.settings.vol; u.rate = 1.05;
+  if (/[а-яё]/i.test(text)) u.lang = 'ru-RU';
   speechSynthesis.speak(u);
 }
 
@@ -803,13 +832,13 @@ function etaInfo(hr, b, z) {
 }
 
 // ---------- session ----------
-var session = { running: false, active: false, start: null, elapsed: 0, hr: [], ts: [], blk: [], zoneSecs: [0, 0, 0, 0, 0, 0], kcal: 0, plan: null };
+var session = { running: false, active: false, start: null, elapsed: 0, hr: [], ts: [], blk: [], zoneSecs: [0, 0, 0, 0, 0, 0], kcal: 0, plan: null, msgDone: new Set() };
 function startSession() {
   if (session.active && !session.running) ensureDirPermission();
   unlockAudio(); demo.blk = -2;
   if (session.active && !session.running) { session.running = true; updateButtons(); requestWake(); return; }
   Object.assign(session, { running: true, active: true, start: Date.now(), elapsed: 0, hr: [], ts: [], blk: [], zoneSecs: [0, 0, 0, 0, 0, 0], kcal: 0,
-    plan: configuredPlan() });
+    plan: configuredPlan(), msgDone: new Set() });
   ensureDirPermission();   // ask now, while we have a click, so saving at the end works
   lastPeriodic = 0; lastBlockIdx = -1; blockChangedAt = 0; updateButtons(); requestWake();
   if (plan().segs.length) planTick(); else speak('Session started');
@@ -818,7 +847,7 @@ function pauseSession() { session.running = false; updateButtons(); }
 // Discard: end the session without saving anything (no History entry, no CSV).
 function discardSession() {
   if (!session.active) return;
-  Object.assign(session, { running: false, active: false, elapsed: 0, hr: [], ts: [], blk: [], zoneSecs: [0, 0, 0, 0, 0, 0], kcal: 0, plan: null });
+  Object.assign(session, { running: false, active: false, elapsed: 0, hr: [], ts: [], blk: [], zoneSecs: [0, 0, 0, 0, 0, 0], kcal: 0, plan: null, msgDone: new Set() });
   updateButtons(); releaseWake(); lastBlockIdx = -1;
   speak('Session discarded'); toast('Session discarded. Nothing was saved.');
   render();
@@ -980,6 +1009,39 @@ function drawTape(ts) {
   c.shadowBlur = 0;
 }
 
+// ---------- plan messages (banner on the HR panel) ----------
+// Messages currently due in the running block: [{ m, key, left }]
+function activeMessages() {
+  if (!session.active) return [];
+  const pl = plan(), pos = pl.segs.length ? planPos(pl, session.elapsed) : null;
+  if (!pos?.seg?.messages) return [];
+  const inB = pos.seg.dur - pos.left, blockStart = session.elapsed - inB;
+  return pos.seg.messages.map((m, k) => {
+    const st = m.at < 0 ? pos.seg.dur + m.at : m.at, en = m.dur ? st + m.dur : m.at < 0 ? pos.seg.dur : st + 15;
+    return { m, key: blockStart + '|' + k, st, en, left: Math.min(en, pos.seg.dur) - inB };
+  }).filter(x => inB >= x.st && inB < x.en);
+}
+function msgTick() {          // chime (and optional speech) when a message first appears
+  if (!session.running) return;
+  for (const a of activeMessages()) {
+    if (session.msgDone.has(a.key)) continue;
+    session.msgDone.add(a.key);
+    if (state.settings.beep) { tone(990, 0, .15); tone(1320, .18, .25); }
+    if (a.m.speak) setTimeout(() => speak(a.m.text), 500);
+  }
+}
+function renderMessages() {
+  const act = activeMessages(), el = $('msgBanner');
+  if (!act.length) { el.classList.remove('on'); el.dataset.key = ''; return; }
+  const a = act[act.length - 1], key = a.key;
+  if (el.dataset.key !== key) {
+    el.dataset.key = key;
+    $('msgText').textContent = a.m.text;
+    el.classList.add('on');
+  }
+  $('msgLeft').textContent = fmtTime(Math.max(0, a.left));
+}
+
 // ---------- rendering ----------
 function render() {
   const p = profile(), b = zoneBounds(p), sig = hasSignal();
@@ -1003,6 +1065,7 @@ function render() {
   }
   tape.b = b;
   const tz = renderPlan(b);
+  renderMessages();
   // ladder
   const lad = $('ladder'); lad.innerHTML = '';
   for (let i = 1; i <= 5; i++) {
@@ -1366,8 +1429,10 @@ function segToRow(s) {
   return { label: s.label, duration: fmtDur(s.dur), kind: t.type, zlo: s.z[0], zhi: s.z[1],
     wlo: t.type === 'within' ? r[0] : 25, whi: t.type === 'within' ? r[1] : 75,
     lo: t.type === 'pct' || t.type === 'bpm' ? r[0] : '', hi: t.type === 'pct' || t.type === 'bpm' ? r[1] : '',
-    spm: s.spm || '', note: s.note || '', warmup: s.warmup === true ? 'yes' : s.warmup === false ? 'no' : 'auto' };
+    spm: s.spm || '', note: s.note || '', warmup: s.warmup === true ? 'yes' : s.warmup === false ? 'no' : 'auto',
+    messages: (s.messages || []).map(m => ({ at: fmtAt(m.at), duration: m.dur ? fmtDur(m.dur) : '', text: m.text, speak: !!m.speak })) };
 }
+const cloneRow = r => ({ ...r, messages: (r.messages || []).map(m => ({ ...m })) });
 function rowToJson(r) {
   const n = v => (v === '' || v == null) ? NaN : Number(v);
   const dur = /^\s*\d+\s*$/.test(r.duration) ? Number(r.duration) : String(r.duration).trim();
@@ -1380,6 +1445,8 @@ function rowToJson(r) {
   if (r.spm.trim()) o.spm = r.spm.trim();
   if (r.note.trim()) o.note = r.note.trim();
   if (r.warmup !== 'auto') o.warmup = r.warmup === 'yes';
+  if (r.messages?.length) o.messages = r.messages.map(m => ({ at: /^\s*-?\d+\s*$/.test(m.at) ? Number(m.at) : String(m.at).trim(),
+    ...(String(m.duration).trim() ? { duration: String(m.duration).trim() } : {}), text: m.text, ...(m.speak ? { speak: true } : {}) }));
   return o;
 }
 const edPlanJson = ep => ({ id: ep.id, name: ep.name.trim(), segments: ep.rows.map(rowToJson) });
@@ -1421,11 +1488,23 @@ function peRender() {
       (r.kind === 'within' ? ` &nbsp;part ${num('wlo', r.wlo, 50)}–${num('whi', r.whi, 50)} %` : '');
     else if (r.kind === 'pct') tgt = `${num('lo', r.lo)}–${num('hi', r.hi)} % ${basis}`;
     else tgt = `${num('lo', r.lo, 58)}–${num('hi', r.hi, 58)} bpm`;
-    return `<tr data-i="${i}"><td>${i + 1}</td><td>${txt('label', r.label, 120)}</td><td>${txt('duration', r.duration, 58, 'm:ss')}</td>
+    const msgs = r.messages || [];
+    const msgRow = !r._open ? '' : `<tr class="msgrow" data-i="${i}"><td></td><td colspan="10"><table class="pe msgs">
+      <tr><th>At</th><th>Duration</th><th>Text (Enter = new line)</th><th>Speak</th><th></th></tr>` +
+      msgs.map((m, k) => `<tr data-m="${k}"><td><input data-mf="at" value="${escapeHtml(m.at)}" style="width:62px" placeholder="-0:30"></td>
+        <td><input data-mf="duration" value="${escapeHtml(m.duration)}" style="width:62px" placeholder="auto"></td>
+        <td><textarea data-mf="text" rows="2" style="width:640px;font:inherit;font-size:13px;padding:4px 6px;background:#0d1117;color:inherit;border:1px solid var(--line);border-radius:8px;resize:vertical">${escapeHtml(m.text)}</textarea></td>
+        <td><input data-mf="speak" type="checkbox"${m.speak ? ' checked' : ''}></td>
+        <td class="ra"><button data-a="mdel" data-m="${k}" title="Delete message">✕</button></td></tr>`).join('') +
+      `<tr><td colspan="5"><button data-a="madd">+ Add message</button>
+        <span style="color:var(--muted)">At: <code>m:ss</code> from the block start, <code>-m:ss</code> from its end. Duration empty = until block end (for <code>-</code>) or 15 s.</span></td></tr>
+      </table></td></tr>`;
+    return `<tr class="seg" data-i="${i}"><td>${i + 1}</td><td>${txt('label', r.label, 120)}</td><td>${txt('duration', r.duration, 58, 'm:ss')}</td>
       <td><select data-f="kind">${Object.entries(KIND_LABEL).map(([k, l]) => opt(k, r.kind, k === 'pct' ? '% of ' + basis : l)).join('')}</select></td>
       <td>${tgt}</td><td class="res"></td><td>${txt('spm', r.spm, 78, '20–22 / 85 rpm')}</td><td>${txt('note', r.note, 190)}</td>
       <td><select data-f="warmup">${opt('auto', r.warmup)}${opt('yes', r.warmup)}${opt('no', r.warmup)}</select></td>
-      <td class="ra"><button data-a="up" title="Move up">↑</button><button data-a="down" title="Move down">↓</button><button data-a="dup" title="Duplicate">⧉</button><button data-a="del" title="Delete">✕</button></td></tr>`;
+      <td><button data-a="msgs" title="Messages shown during this block">💬 ${msgs.length || ''}${r._open ? ' ▴' : ''}</button></td>
+      <td class="ra"><button data-a="up" title="Move up">↑</button><button data-a="down" title="Move down">↓</button><button data-a="dup" title="Duplicate">⧉</button><button data-a="del" title="Delete">✕</button></td></tr>` + msgRow;
   }).join('');
   peRefresh();
 }
@@ -1434,7 +1513,7 @@ function peRefresh() {
   const ep = ed.plans[ed.cur], p = profile(), b = zoneBounds(p);
   if (!ep) { $('peTotal').textContent = ''; $('peErr').textContent = 'No plans. Click + New.'; return; }
   const segs = [];
-  document.querySelectorAll('#peRows tr').forEach((tr, i) => {
+  document.querySelectorAll('#peRows > tr.seg').forEach((tr, i) => {
     const r = ep.rows[i], { plans, errors } = plansFromJson({ plans: [{ name: 'x', segments: [rowToJson(r)] }] });
     const sg = plans[0]?.segs[0], cell = tr.querySelector('.res');
     tr.classList.toggle('bad', !sg);
@@ -1450,7 +1529,13 @@ function peRefresh() {
   requestAnimationFrame(() => drawChart($('peChart'), [], b, { band: planBand({ segs }, p), total }));
 }
 $('peRows').addEventListener('input', e => {
-  const f = e.target.dataset.f, tr = e.target.closest('tr'); if (!f || !tr) return;
+  const mf = e.target.dataset.mf;
+  if (mf) {                     // message field
+    const r = ed.plans[ed.cur].rows[+e.target.closest('tr.msgrow').dataset.i], m = r.messages[+e.target.closest('tr[data-m]').dataset.m];
+    m[mf] = mf === 'speak' ? e.target.checked : e.target.value;
+    peRefresh(); return;
+  }
+  const f = e.target.dataset.f, tr = e.target.closest('tr.seg'); if (!f || !tr) return;
   const r = ed.plans[ed.cur].rows[+tr.dataset.i];
   if (f === 'kind') {   // seed sensible values for the new target type from the current one
     const sg = plansFromJson({ plans: [{ name: 'x', segments: [rowToJson(r)] }] }).plans[0]?.segs[0];
@@ -1467,17 +1552,20 @@ $('peRows').addEventListener('input', e => {
   peRefresh();
 });
 $('peRows').addEventListener('click', e => {
-  const a = e.target.dataset.a, tr = e.target.closest('tr'); if (!a || !tr) return;
+  const a = e.target.dataset.a, tr = e.target.closest('tr.seg, tr.msgrow'); if (!a || !tr) return;
   const rows = ed.plans[ed.cur].rows, i = +tr.dataset.i;
+  if (a === 'msgs') rows[i]._open = !rows[i]._open;
+  if (a === 'madd') rows[i].messages = [...(rows[i].messages || []), { at: '-0:30', duration: '', text: '', speak: false }];
+  if (a === 'mdel') rows[i].messages.splice(+e.target.dataset.m, 1);
   if (a === 'up' && i > 0) [rows[i - 1], rows[i]] = [rows[i], rows[i - 1]];
   if (a === 'down' && i < rows.length - 1) [rows[i + 1], rows[i]] = [rows[i], rows[i + 1]];
-  if (a === 'dup') rows.splice(i + 1, 0, { ...rows[i] });
+  if (a === 'dup') rows.splice(i + 1, 0, cloneRow(rows[i]));
   if (a === 'del') rows.splice(i, 1);
   peRender();
 });
 $('peAdd').onclick = () => {
   const rows = ed.plans[ed.cur].rows, last = rows[rows.length - 1];
-  rows.push(last ? { ...last, label: 'Block ' + (rows.length + 1), warmup: 'auto' }
+  rows.push(last ? { ...cloneRow(last), label: 'Block ' + (rows.length + 1), warmup: 'auto', _open: false }
     : { label: 'Block 1', duration: '5:00', kind: 'zones', zlo: 2, zhi: 2, wlo: 25, whi: 75, lo: '', hi: '', spm: '', note: '', warmup: 'auto' });
   peRender();
   $('peRows').lastElementChild?.querySelector('input')?.focus();
@@ -1487,7 +1575,7 @@ $('peName').oninput = e => { ed.plans[ed.cur].name = e.target.value; $('peSel').
 $('peNew').onclick = () => { newPlan(); peRender(); $('peName').select(); };
 $('peDup').onclick = () => {
   const src = ed.plans[ed.cur], name = src.name + ' (copy)';
-  ed.plans.splice(ed.cur + 1, 0, { id: uniquePlanId(name), name, rows: src.rows.map(r => ({ ...r })) }); ed.cur++; peRender(); $('peName').select();
+  ed.plans.splice(ed.cur + 1, 0, { id: uniquePlanId(name), name, rows: src.rows.map(cloneRow) }); ed.cur++; peRender(); $('peName').select();
 };
 $('peDel').onclick = () => {
   if (!confirm(`Delete plan “${ed.plans[ed.cur].name}”? (Nothing is changed until you click Save.)`)) return;
@@ -1534,7 +1622,7 @@ window.addEventListener('resize', render);
 if (!navigator.bluetooth) $('btNotice').style.display = 'block';
 
 fillProfileSel(); fillPlanSel(); updateButtons(); render();
-setInterval(() => { sessionTick(); planTick(); cueTick(); render(); }, 1000);
+setInterval(() => { sessionTick(); planTick(); msgTick(); cueTick(); render(); }, 1000);
 requestAnimationFrame(drawTape);
 </script>
 </body>
