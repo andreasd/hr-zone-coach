@@ -32,6 +32,9 @@
   header button { padding: 7px 10px; }
   header button.ico { width: 38px; padding: 7px 0; text-align: center; position: relative; }
   #appTitle { margin-right: 4px; }
+  #ghLink { display: inline-flex; align-items: center; justify-content: center; width: 38px; align-self: stretch; margin: 1px 0; border-radius: 8px;
+    border: 1px solid var(--line); color: inherit; background: #21262d; }
+  #ghLink:hover { background: #30363d; }
   #profileSel { width: 130px; }
   #planSel { flex: 0 1 300px; min-width: 120px; width: 300px; text-overflow: ellipsis; }
   #warmSel { width: 132px; }
@@ -139,6 +142,22 @@
   .tabpane.on { display: block; }
   .form { display: grid; grid-template-columns: 150px 1fr; gap: 10px 14px; align-items: center; }
   .form .hint, p.hint { color: var(--muted); font-size: 13px; }
+  #aboutDlg { max-width: 680px; }
+  #welcomeDlg { max-width: 640px; }
+  #welcomeDlg .wlead { font-size: 15px; line-height: 1.5; margin-top: 0; }
+  #welcomeDlg .wback { font-size: 14px; color: var(--muted); margin: 0 0 14px; }
+  #welcomeDlg .wback button { padding: 4px 10px; margin-left: 6px; }
+  #welcomeDlg .wopts { display: flex; flex-direction: column; gap: 6px; }
+  #welcomeDlg .wzones { min-height: 1.4em; font-size: 13px; color: var(--muted); margin: 14px 0 0; }
+  #welcomeDlg .hint { color: var(--muted); font-size: 13px; }
+  .about { max-height: 70vh; overflow: auto; line-height: 1.5; font-size: 15px; }
+  .about .lead { font-size: 16px; margin-top: 0; }
+  .about h3 { margin: 18px 0 6px; font-size: 16px; }
+  .about ol { padding-left: 22px; margin: 0; } .about li { margin: 4px 0; }
+  .about p { margin: 6px 0; }
+  .about a, .notice a, #dirDlg a { color: #60a5fa; }
+  .about .foot { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+  .kbd { display: inline-block; padding: 0 6px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; font-size: 13px; background: #0d1117; }
   .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
   .actions .grow { flex: 1; }
   #planDlg { max-width: 1240px; width: 96vw; }
@@ -196,10 +215,12 @@
   <span class="sep"></span>
   <button id="histBtn" class="ico" title="History">🕘</button>
   <button id="dirBtn" class="ico" title="Data folder">📁</button>
+  <button id="aboutBtn" class="ico" title="About HR Zone Coach">ℹ</button>
+  <a id="ghLink" class="ico" href="https://github.com/ysoldak/hr-zone-coach" target="_blank" rel="noopener" title="Source code on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
   <button id="fsBtn" class="ico" title="Fullscreen (F)">⛶</button>
 </header>
 <div id="toast"></div>
-<div class="notice" id="btNotice">Web Bluetooth isn't available in this browser. Open the page in <b>Chrome</b> on your Mac. If you opened it as a file and Connect still fails, serve it locally (see README) or use Demo mode to try it out.</div>
+<div class="notice" id="btNotice">Web Bluetooth isn't available in this browser. Open the page in <b>Chrome</b> or <b>Edge</b> on a computer. If you opened it as a file and Connect still fails, serve it locally (see the <a href="https://github.com/ysoldak/hr-zone-coach#readme" target="_blank" rel="noopener">README</a>) or use Demo mode to try it out.</div>
 
 <main>
   <section id="planBar" style="display:none">
@@ -338,7 +359,7 @@
   <p class="hint" style="color:var(--muted);font-size:14px;line-height:1.5">
     In the folder:<br>
     <code>profiles.json</code>: your profiles, saved whenever you edit one.<br>
-    <code>plans.json</code>: workout plans. Edit it in a text editor, then click <b>Reload</b>. The format, including narrowed targets (<code>within</code>, <code>pct</code>, <code>bpm</code>), is documented in <b>README.md</b> next to index.html.<br>
+    <code>plans.json</code>: workout plans. Edit it in a text editor, then click <b>Reload</b>. The format, including narrowed targets (<code>within</code>, <code>pct</code>, <code>bpm</code>), is documented in the <a href="https://github.com/ysoldak/hr-zone-coach#readme" target="_blank" rel="noopener">README</a>.<br>
     <code>&lt;profile&gt;/&lt;date_time&gt;.csv</code>: one file per finished session.<br>
     If the folder already has profiles.json or plans.json, those files are used. Otherwise the app creates them.
   </p>
@@ -351,6 +372,86 @@
 </dialog>
 
 <!-- History dialog -->
+<dialog id="welcomeDlg">
+  <div id="wStep1">
+    <h2>Welcome to HR Zone Coach</h2>
+    <p class="wlead">Let's set up your profile so the app can work out your heart-rate zones. Only your age is required; everything else can be changed later.</p>
+    <p class="wback">Used HR Zone Coach before? <button id="wLoad" type="button">Open my data folder…</button></p>
+    <div class="form">
+      <label>Name</label><input id="wName" type="text" placeholder="Me">
+      <label>Age</label><div><input id="wDob" type="date"> <span class="hint">or</span> <input id="wAge" type="number" min="10" max="100" placeholder="years" style="width:80px"> <span class="hint" id="wAgeOut"></span></div>
+      <label>Sex</label><select id="wSex"><option value="m">Male</option><option value="f">Female</option></select>
+      <label>Weight</label><div><input id="wWeight" type="number" min="30" max="200" step="0.5" placeholder="75"> <span class="hint">kg, optional. Used for calorie estimates</span></div>
+      <label>Zones from</label>
+      <div class="wopts">
+        <label><input type="radio" name="wMethod" value="age" checked> my age <span class="hint">(max HR = 220 − age; a fine start)</span></label>
+        <label><input type="radio" name="wMethod" value="max"> my max heart rate: <input id="wMax" type="number" min="120" max="230" placeholder="bpm" style="width:80px"></label>
+        <label><input type="radio" name="wMethod" value="lt2"> my threshold (LT2) heart rate: <input id="wLt2" type="number" min="90" max="220" placeholder="bpm" style="width:80px"> <span class="hint">from a lab or field test</span></label>
+      </div>
+      <label>Fitness</label>
+      <div class="wopts">
+        <label><input type="radio" name="wLevel" value="beginner" checked> Beginner <span class="hint">(new to cardio or returning after a break)</span></label>
+        <label><input type="radio" name="wLevel" value="average"> Average <span class="hint">(train regularly, 2–3 times a week)</span></label>
+        <label><input type="radio" name="wLevel" value="athlete"> Athlete <span class="hint">(structured training, 4+ times a week)</span></label>
+      </div>
+    </div>
+    <p class="wzones" id="wZones"></p>
+    <div class="actions"><button id="wSkip" type="button">Skip setup</button><span class="grow"></span><button id="wNext" class="primary" type="button">Next →</button></div>
+  </div>
+  <div id="wStep2" style="display:none">
+    <h2>Keep your data in a folder?</h2>
+    <div id="wFolderYes">
+      <p class="wlead">Choose a folder on this computer and the app keeps your profiles, plans and every finished session (as a CSV file) there.
+        Nothing is uploaded; the files stay on your computer, so you can back them up or analyse them in a spreadsheet.</p>
+      <p class="hint">You can do this later with <b>📁</b> in the top bar. Without a folder, settings stay in this browser and sessions are downloaded as CSV files.</p>
+    </div>
+    <div id="wFolderNo">
+      <p class="wlead">This browser can't save to a folder. That's normal on tablets and phones, and in Safari and Firefox.</p>
+      <p class="hint">Your profile and plans are kept in this browser, and each finished session is downloaded as a CSV file.
+        For folder storage and Bluetooth straps, use Chrome or Edge on a computer.</p>
+    </div>
+    <div class="actions"><button id="wLater" type="button">Not now</button><span class="grow"></span><button id="wPick" class="primary" type="button">📁 Choose folder…</button></div>
+  </div>
+</dialog>
+
+<dialog id="aboutDlg">
+  <h2>HR Zone Coach</h2>
+  <div class="about">
+    <p class="lead">A heart-rate zone coach that runs in your browser. Use it on a rowing machine, bike, elliptical or for any other cardio.
+      Connect a Bluetooth heart-rate strap and the app shows your heart rate in big digits with your zones. It guides you through training
+      plans block by block, with on-screen, beep and voice cues.</p>
+
+    <h3>Quick start</h3>
+    <ol>
+      <li>Open the app in <b>Chrome</b> or <b>Edge</b> on a computer. Other browsers can't connect to Bluetooth straps.</li>
+      <li>Click <b>Connect</b> and pick your heart-rate strap. Not wearing one? Click <b>Demo</b> to try the app with a simulated athlete.</li>
+      <li>Click <b>✎</b> next to the profile and enter your date of birth, then your max HR or LT2 on the <i>HR zones</i> tab. Cues are on the <i>Audio cues</i> and <i>Visual cues</i> tabs.</li>
+      <li>Pick a plan, or <i>Free session</i>, and press <span class="kbd">Space</span> to start. <span class="kbd">Space</span> pauses and resumes,
+        <span class="kbd">Enter</span> skips to the next block, and <b>■</b> finishes, saving or discarding the session.</li>
+      <li>Optionally, click <b>📁</b> and choose a folder. The app saves your profiles, plans and every session there as files (CSV), so you can analyse them later.</li>
+    </ol>
+    <p>Everything else (zone methods, writing your own plans, messages, cues, the data files) is explained in the <a href="https://github.com/ysoldak/hr-zone-coach#readme" target="_blank" rel="noopener"><b>README</b></a>.</p>
+
+    <h3>Feedback</h3>
+    <p>Found a bug or have an idea? <a href="https://github.com/ysoldak/hr-zone-coach/issues" target="_blank" rel="noopener">Open an issue on GitHub</a>.
+      Questions, thoughts, or just want to say how it went? Email me at
+      <a href="mailto:ysoldak@gmail.com?subject=HR%20Zone%20Coach">ysoldak@gmail.com</a>.</p>
+
+    <h3>Privacy</h3>
+    <p>No account, no server, no tracking. The app is a single web page. Your heart rate goes from the strap straight to your browser.
+      Settings are kept in this browser's storage, and files are written only to the folder you choose. Nothing is uploaded anywhere.</p>
+
+    <h3>Disclaimer</h3>
+    <p>HR Zone Coach is <b>not a medical device</b>. Zones, calorie figures and coaching cues are general estimates, not medical advice.
+      Talk to a doctor before starting a new training programme, especially if you have a heart condition or other health concerns.
+      Stop exercising if you feel dizzy, short of breath or have chest pain.</p>
+
+    <p class="foot">© 2026 Yurii Soldak · MIT license ·
+      <a href="https://github.com/ysoldak/hr-zone-coach" target="_blank" rel="noopener">github.com/ysoldak/hr-zone-coach</a>: source code, <a href="https://github.com/ysoldak/hr-zone-coach#readme" target="_blank" rel="noopener">documentation</a> and issue reports</p>
+  </div>
+  <div class="actions"><button id="aboutClose" class="primary">Close</button></div>
+</dialog>
+
 <dialog id="histDlg">
   <h2>History</h2>
   <div id="histList"></div>
@@ -371,12 +472,13 @@ const DEFAULT_ZONES = [
   { name: 'Recovery', from: 50 }, { name: 'Endurance', from: 60 }, { name: 'Tempo', from: 70 },
   { name: 'Threshold', from: 80 }, { name: 'Maximum', from: 90 },
 ];
-const LS_STATE = 'rowhr.state', LS_SESS = 'rowhr.sessions';
+const LS_STATE = 'hrzc.state', LS_SESS = 'hrzc.sessions', LS_PLANS = 'hrzc.plans';
 const $ = id => document.getElementById(id);
 const fmtTime = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60;
   return (h ? h + ':' + String(m).padStart(2, '0') : String(m).padStart(2, '0')) + ':' + String(ss).padStart(2, '0'); };
 
 // ---------- state ----------
+const FIRST_VISIT = !localStorage.getItem(LS_STATE);   // nothing saved in this browser yet: show the welcome dialog
 let state = loadState();
 function defaultProfile(name = 'Me') {
   return { id: crypto.randomUUID(), name, dob: null, age: 40, sex: 'm', weight: 80, maxAuto: true, max: 180, rest: null, method: 'max',
@@ -413,35 +515,42 @@ const zoneLabel = (z, p) => z === 0 ? 'Below zone 1' : `Zone ${z} · ${p.zones[z
 const MIN = 60;
 const seg = (label, dur, lo, hi, spm, note = '', within = null) =>
   ({ label, dur, z: [lo, hi], t: within ? { type: 'within', range: within } : { type: 'zones' }, spm, note });
-const WARMUP = seg('Warm-up', 5 * MIN, 1, 2, '18–20', '2 min arms only → arms + body → full stroke');
-const COOLDOWN = seg('Cool-down', 3 * MIN, 1, 1, '18', 'easy, relaxed');
-function steadyBlocks(n, len) {
-  const s = [WARMUP];
-  for (let i = 1; i <= n; i++) {
-    if (i < n) s.push(seg(`Steady ${i}`, len, 2, 2, '20–22'), seg('Easy', MIN, 1, 1, '18'));
-    else s.push(seg(`Steady ${i}`, len - 30, 2, 2, '20–22'), seg('Firmer finish', 30, 2, 3, '22–24', 'a little firmer, low Z3 is OK'));
-  }
-  return [...s, COOLDOWN];
-}
-const FREE_PLAN = { id: 'free', name: 'Free row (no plan)', segs: [] };
+// Built-in plans: two per fitness level, sport-neutral (no cadence). Users edit or replace them in plans.json / the plan editor.
+const wu = (min, note = 'start very easy and build up gradually') => seg('Warm-up', min * MIN, 1, 2, '', note);
+const cd = min => seg('Cool-down', min * MIN, 1, 1, '', 'easy, let your heart rate come down');
+// n work blocks with recoveries in between (none after the last one)
+const reps = (n, work, rest) => Array.from({ length: n }, (_, k) => [work(k + 1), ...(k < n - 1 ? [rest()] : [])]).flat();
+const withMsg = (sg, messages) => ({ ...sg, messages });
+const FREE_PLAN = { id: 'free', name: 'Free session (no plan)', segs: [] };
 const DEFAULT_PLANS = [
-  { id: 'b12-2', name: 'Beginner wk 1–2 · 2 × 4 min', segs: steadyBlocks(2, 4 * MIN) },
-  { id: 'b12-3', name: 'Beginner wk 1–2 · 3 × 4 min', segs: steadyBlocks(3, 4 * MIN) },
-  { id: 'b12-4', name: 'Beginner wk 1–2 · 4 × 4 min', segs: steadyBlocks(4, 4 * MIN) },
-  { id: 'b34-3', name: 'Beginner wk 3–4 · 3 × 6 min', segs: steadyBlocks(3, 6 * MIN) },
-  { id: 'b56-steady', name: 'Beginner wk 5–6 · 20 min steady', segs: [WARMUP, seg('Steady', 20 * MIN, 2, 2, '20–22'), COOLDOWN] },
-  { id: 'b56-pick', name: 'Beginner wk 5–6 · Z3 pick-ups', segs: [WARMUP, seg('Steady', 5 * MIN, 2, 2, '20–22'),
-    ...[1, 2, 3, 4].flatMap(i => [seg(`Pick-up ${i}`, MIN, 3, 3, '24–26', 'firmer legs, still controlled'), seg('Easy', 2 * MIN, 1, 2, '18–20')]),
-    seg('Steady', 3 * MIN, 2, 2, '20–22'), COOLDOWN] },
-  { id: 'example-narrow', name: 'Example · narrowed Z2 targets', segs: [WARMUP,
-    seg('Low Z2', 6 * MIN, 2, 2, '20', 'bottom half of zone 2', [0, 50]),
-    seg('Easy', MIN, 1, 1, '18'),
-    seg('High Z2', 6 * MIN, 2, 2, '22', 'top half of zone 2', [50, 100]),
-    seg('Easy', MIN, 1, 1, '18'),
-    seg('Mid Z2', 6 * MIN, 2, 2, '20–22', 'middle of zone 2, stay steady', [25, 75]), COOLDOWN] },
+  { id: 'beginner-intervals', name: 'Beginner · Easy intervals · 25 min', segs: [wu(5),
+    ...reps(3, k => seg(`Easy ${k}`, 4 * MIN, 2, 2, '', 'comfortable, you could chat'), () => seg('Recover', 2 * MIN, 1, 1, '', 'slow right down')),
+    cd(4)] },
+  { id: 'beginner-steady', name: 'Beginner · Steady · 30 min', segs: [wu(5),
+    withMsg(seg('Steady', 20 * MIN, 2, 2, '', 'lower part of zone 2, smooth and relaxed', [0, 60]),
+      [{ at: 5 * MIN, dur: 20, text: 'Talk check: can you speak in full sentences?\nIf not, ease off a little.', speak: false }]),
+    cd(5)] },
+  { id: 'average-endurance', name: 'Average · Endurance · 45 min', segs: [wu(8),
+    seg('Endurance', 32 * MIN, 2, 2, '', 'steady zone 2, the base of all training'), cd(5)] },
+  { id: 'average-tempo', name: 'Average · Tempo 3 × 8 min', segs: [wu(10),
+    ...reps(3, k => seg(`Tempo ${k}`, 8 * MIN, 3, 3, '', 'comfortably hard, short sentences only'), () => seg('Easy', 3 * MIN, 2, 2, '', 'easy, recover')),
+    cd(6)] },
+  { id: 'athlete-threshold', name: 'Athlete · Threshold 4 × 8 min', segs: [wu(12, 'build up gradually; finish with 2–3 short firmer efforts'),
+    ...reps(4, k => seg(`Threshold ${k}`, 8 * MIN, 4, 4, '', 'hard but sustainable, even pace'), () => seg('Easy', 2 * MIN, 2, 2, '', 'keep moving easily')),
+    cd(8)] },
+  { id: 'athlete-vo2', name: 'Athlete · VO2max 5 × 3 min', segs: [wu(15, 'build up gradually; finish with 2–3 short firmer efforts'),
+    ...reps(5, k => seg(`Hard ${k}`, 3 * MIN, 5, 5, '', 'hold the effort: HR lags and reaches zone 5 late in the interval'), () => seg('Easy', 3 * MIN, 1, 2, '', 'easy, full recovery')),
+    cd(10)] },
+  { id: 'example-narrow', name: 'Example · narrowed Z2 targets', segs: [wu(5),
+    seg('Low Z2', 6 * MIN, 2, 2, '', 'bottom half of zone 2', [0, 50]),
+    seg('Easy', MIN, 1, 1, ''),
+    seg('High Z2', 6 * MIN, 2, 2, '', 'top half of zone 2', [50, 100]),
+    seg('Easy', MIN, 1, 1, ''),
+    seg('Mid Z2', 6 * MIN, 2, 2, '', 'middle of zone 2, stay steady', [25, 75]), cd(3)] },
 ];
+const LEVEL_PLAN = { beginner: 'beginner-intervals', average: 'average-endurance', athlete: 'athlete-threshold' };
 let PLANS = [FREE_PLAN, ...DEFAULT_PLANS];
-try { const c = JSON.parse(localStorage.getItem('rowhr.plans')); if (c) PLANS = [FREE_PLAN, ...plansFromJson(c).plans]; } catch {}
+try { const c = JSON.parse(localStorage.getItem(LS_PLANS)); if (c) PLANS = [FREE_PLAN, ...plansFromJson(c).plans]; } catch {}
 const basePlan = () => PLANS.find(p => p.id === state.planId) || PLANS[0];
 // Warm-up option: segments marked "warmup": true, or labelled "Warm…", are kept, halved, cut to 2 min or dropped
 const isWarmup = s => s.warmup === true || (s.warmup !== false && /^\s*warm/i.test(s.label));
@@ -767,9 +876,9 @@ function demoEpisode(kind) {
 function demoStep() {
   const p = profile(), b = zoneBounds(p), rest = p.rest || 68;
   let goal;
-  // rowing whenever a session runs; with no session, row anyway on the demo's own clock
-  const rowing = session.running || !session.active, t = session.running ? session.elapsed : demo.t++;
-  if (rowing) {
+  // working whenever a session runs; with no session, work anyway on the demo's own clock
+  const working = session.running || !session.active, t = session.running ? session.elapsed : demo.t++;
+  if (working) {
     const pl = plan(), pos = pl.segs.length ? planPos(pl, t) : null;
     const z = pos?.seg ? segTarget(pos.seg, p).z : pos ? [1, 1] : [2, 2];
     const [lo, hi] = pos?.seg ? (t => [t.lo, t.hi])(segTarget(pos.seg, p)) : targetBpm(z, b);
@@ -1356,6 +1465,8 @@ function renderHistory() {
   requestAnimationFrame(() => drawChart($('hChart'), s.hr, s.bounds, s.band ? { band: s.band } : {}));
 }
 $('histBtn').onclick = () => { renderHistory(); $('histDlg').showModal(); };
+$('aboutBtn').onclick = () => $('aboutDlg').showModal();
+$('aboutClose').onclick = () => $('aboutDlg').close();
 $('hClose').onclick = () => $('histDlg').close();
 $('hDelete').onclick = () => {
   if (!confirm('Delete this session?')) return;
@@ -1374,7 +1485,7 @@ $('hExport').onclick = () => {
 let dirHandle = null;
 function kv(mode, fn) {
   return new Promise((res, rej) => {
-    const r = indexedDB.open('rowhr', 1);
+    const r = indexedDB.open('hrzc', 1);
     r.onupgradeneeded = () => r.result.createObjectStore('kv');
     r.onerror = () => rej(r.error);
     r.onsuccess = () => { const tx = r.result.transaction('kv', mode), q = fn(tx.objectStore('kv'));
@@ -1392,7 +1503,7 @@ function updateDirBtn(needsPerm = false) {
 async function pickDir(opts = {}) {
   if (!window.showDirectoryPicker) { toast('This browser can’t write to folders. Sessions will be downloaded as CSV instead.', true); return; }
   try {
-    dirHandle = await showDirectoryPicker({ id: 'rowhr', mode: 'readwrite' });
+    dirHandle = await showDirectoryPicker({ id: 'hrzc', mode: 'readwrite' });
     await kv('readwrite', st => st.put(dirHandle, 'dir'));
     if (opts.keepLocalProfiles) { await saveProfilesToDisk(); await syncFromDisk({ profiles: false }); }
     else if (opts.keepLocalPlans) { await savePlansToDisk(); await syncFromDisk({ plans: false }); }
@@ -1495,7 +1606,7 @@ async function syncFromDisk({ profiles = true, plans: loadPlans = true } = {}) {
     if (!loadPlans) msgs.push('plans saved');
     else if (lj) {
       const { plans, errors } = plansFromJson(lj);
-      PLANS = [FREE_PLAN, ...plans]; localStorage.setItem('rowhr.plans', JSON.stringify(lj)); msgs.push(`${plans.length} plan(s)`);
+      PLANS = [FREE_PLAN, ...plans]; localStorage.setItem(LS_PLANS, JSON.stringify(lj)); msgs.push(`${plans.length} plan(s)`);
       if (errors.length) { alert('plans.json problems (these plans were skipped):\n\n' + errors.join('\n')); }
     } else { await writeJson('plans.json', plansToJson(PLANS.length > 1 ? PLANS : DEFAULT_PLANS)); msgs.push('created plans.json'); }
     toast(`Folder “${dirHandle.name}”: ${msgs.join(', ')}`);
@@ -1689,7 +1800,7 @@ $('peSave').onclick = async () => {
     alert('Fix these before saving:\n\n' + (errors.length ? errors.join('\n') : 'Every plan needs a name and at least one segment.')); return;
   }
   PLANS = [FREE_PLAN, ...plans];
-  localStorage.setItem('rowhr.plans', JSON.stringify(json));
+  localStorage.setItem(LS_PLANS, JSON.stringify(json));
   if (ed.plans[ed.cur]) state.planId = ed.plans[ed.cur].id;
   saveState(); lastBlockIdx = -1; fillPlanSel(); render();
   $('planDlg').close();
@@ -1697,6 +1808,82 @@ $('peSave').onclick = async () => {
 };
 $('planEditBtn').onclick = () => { if (!session.active) openPlanEditor(); };
 $('pbSkip').onclick = e => { e.currentTarget.blur(); skipBlock(); };
+
+// ---------- first visit: welcome / profile setup ----------
+const wMethod = () => document.querySelector('input[name=wMethod]:checked').value;
+// date of birth from the form: the date if given, else an approximate one from the age (birthday = today)
+function wDob() {
+  if ($('wDob').value) return $('wDob').value;
+  const a = +$('wAge').value; if (!(a >= 10 && a <= 100)) return null;
+  const d = new Date(); d.setFullYear(d.getFullYear() - a); return d.toISOString().slice(0, 10);
+}
+function wProfile() {
+  const p = defaultProfile(($('wName').value || '').trim() || 'Me'), m = wMethod();
+  p.dob = wDob(); p.sex = $('wSex').value; p.weight = +$('wWeight').value || (p.sex === 'f' ? 65 : 75);
+  if (m === 'max' && +$('wMax').value) { p.maxAuto = false; p.max = +$('wMax').value; }
+  if (m === 'lt2' && +$('wLt2').value) { p.method = 'lt2'; p.lt2 = +$('wLt2').value; }
+  p.zones = METHOD_PCTS[p.method].map((from, i) => ({ name: METHOD_NAMES[p.method][i], from }));
+  return p;
+}
+function wUpdate() {
+  const dob = wDob(), p = wProfile();
+  $('wAgeOut').textContent = dob ? `age ${ageOf(p)}` : '';
+  if (!dob) { $('wZones').textContent = 'Enter your date of birth or age to see your zones.'; return; }
+  const b = zoneBounds(p);
+  $('wZones').textContent = 'Your zones: ' + p.zones.map((z, i) => `Z${i + 1} ${b[i]}–${i === 4 ? b[5] : b[i + 1] - 1}`).join(' · ') + ' bpm';
+}
+function openWelcome() {
+  $('wStep1').style.display = ''; $('wStep2').style.display = 'none';
+  $('wFolderYes').style.display = window.showDirectoryPicker ? '' : 'none'; $('wFolderNo').style.display = window.showDirectoryPicker ? 'none' : '';
+  $('wPick').style.display = window.showDirectoryPicker ? '' : 'none'; $('wLater').textContent = window.showDirectoryPicker ? 'Not now' : 'Done';
+  $('wLoad').parentElement.style.display = window.showDirectoryPicker ? '' : 'none';
+  $('wDob').max = new Date().toISOString().slice(0, 10); wUpdate(); $('welcomeDlg').showModal();
+}
+$('wStep1').addEventListener('input', wUpdate); $('wStep1').addEventListener('change', wUpdate);
+$('wDob').addEventListener('input', () => { if ($('wDob').value) $('wAge').value = ''; });
+$('wAge').addEventListener('input', () => { if ($('wAge').value) $('wDob').value = ''; });
+$('wMax').addEventListener('focus', () => document.querySelector('input[name=wMethod][value=max]').checked = true);
+$('wLt2').addEventListener('focus', () => document.querySelector('input[name=wMethod][value=lt2]').checked = true);
+// returning user: load profiles and plans from their folder; done if it had profiles
+$('wLoad').onclick = async () => {
+  await pickDir();
+  if (dirHandle && state.profiles.some(p => p.dob)) { saveState(); $('welcomeDlg').close(); toast(`Welcome back, ${profile().name}!`); }
+};
+$('wSkip').onclick = () => { saveState(); $('welcomeDlg').close(); };
+$('wNext').onclick = () => {
+  const m = wMethod();
+  if (!wDob()) { alert('Please enter your date of birth or your age.'); $('wAge').focus(); return; }
+  if (m === 'max' && !(+$('wMax').value >= 120)) { alert('Enter your max heart rate, or choose "my age".'); $('wMax').focus(); return; }
+  if (m === 'lt2' && !(+$('wLt2').value >= 90)) { alert('Enter your threshold (LT2) heart rate, or choose "my age".'); $('wLt2').focus(); return; }
+  const p = wProfile();
+  // replace the untouched starter profile, keep any real ones (e.g. loaded from a folder)
+  state.profiles = [...state.profiles.filter(x => x.dob), p]; state.activeId = p.id;
+  const lvl = document.querySelector('input[name=wLevel]:checked').value;
+  if (PLANS.some(x => x.id === LEVEL_PLAN[lvl])) state.planId = LEVEL_PLAN[lvl];
+  saveState(); announcedZone = null; session.plan = null; fillProfileSel(); fillPlanSel(); render();
+  if (dirHandle) { saveProfilesToDisk(); $('welcomeDlg').close(); toast(`Profile “${p.name}” saved`); return; }
+  $('wStep1').style.display = 'none'; $('wStep2').style.display = '';
+};
+$('wLater').onclick = () => $('welcomeDlg').close();
+$('wPick').onclick = async () => {
+  if (!window.showDirectoryPicker) return;
+  try {
+    const h = await showDirectoryPicker({ id: 'hrzc', mode: 'readwrite' });
+    dirHandle = h; await kv('readwrite', st => st.put(dirHandle, 'dir'));
+    // add the new profile to profiles already in the folder (never overwrite them), then load the folder's plans
+    const pj = await readJson('profiles.json'), mine = profile();
+    if (Array.isArray(pj?.profiles) && pj.profiles.length) {
+      const known = pj.profiles.map(x => ({ ...defaultProfile(x.name || 'Profile'), ...x }));
+      state.profiles = known.some(x => x.name === mine.name) ? known : [...known, mine];
+      state.activeId = (state.profiles.find(x => x.name === mine.name) || mine).id; saveState();
+    }
+    await saveProfilesToDisk(); await syncFromDisk({ profiles: false });
+    $('welcomeDlg').close();
+  } catch (e) { if (e.name !== 'AbortError') toast('Folder error: ' + e.message, true); }
+  updateDirBtn(); renderDirDlg();
+};
+$('welcomeDlg').addEventListener('close', saveState);   // closing it any way (also Esc) counts as visited
+if (FIRST_VISIT) setTimeout(openWelcome, 300);
 
 // ---------- wiring ----------
 $('connectBtn').onclick = connect;

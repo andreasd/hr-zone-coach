@@ -4,6 +4,8 @@ A heart-rate zone trainer that runs as a single page in the browser, for indoor 
 It connects to a Bluetooth HR strap, shows your current HR and zone in large digits, coaches you through workout plans with on-screen and voice cues, and saves every session as a CSV file.
 There's nothing to install, no account and no server. It's one `index.html` file.
 
+**▶ Open the app: <https://ysoldak.github.io/hr-zone-coach/>** (desktop Chrome or Edge)
+
 **Features**
 
 - Large live HR display with the current zone, the zones above and below, a trend arrow and the time to the next zone
@@ -15,15 +17,16 @@ There's nothing to install, no account and no server. It's one `index.html` file
 
 ## Running it
 
-1. Open `index.html` in **Chrome** on the Mac. Web Bluetooth doesn't work in Safari or on iPhone/iPad.
+1. Open <https://ysoldak.github.io/hr-zone-coach/>, or a local copy of `index.html`, in **Chrome** or **Edge** on a computer. Web Bluetooth doesn't work in Safari or on iPhone/iPad.
    If Chrome refuses Bluetooth or folder access for a page opened as a file, serve it locally instead:
    `python3 -m http.server` in this folder, then open <http://localhost:8000>.
-2. **Connect** pairs the strap. The strap must not be connected to another app at the same time.
+2. On the first visit, a **welcome** dialog asks for your age (or date of birth), and optionally your max or threshold (LT2) heart rate and fitness level, and suggests a starting plan. It then offers to choose a data folder. Folder storage needs Chrome or Edge on a computer. On tablets, phones, Safari and Firefox, settings stay in the browser and sessions are downloaded as CSV files. If you've used the app before, **Open my data folder…** loads your existing profiles and plans.
+3. **Connect** pairs the strap. The strap must not be connected to another app at the same time.
    **Demo** simulates a realistic workout if you just want to try the app.
-3. Choose a **profile** and a **plan**, then press **▶ Start** (or Space).
+4. Choose a **profile** and a **plan**, then press **▶ Start** (or Space).
    Keys: **Space** starts, pauses or resumes. **Enter** advances to the next plan block. Press it several times to jump ahead, e.g. straight to the cool-down. The ⏭ button next to the block countdown does the same.
    **F** toggles fullscreen.
-4. **■** (Finish) shows a summary and asks whether to **Save** the session (to History and a CSV in the data folder), **Discard** it, or **Keep going**. Sessions under 30 s can only be discarded. **🕘** opens History.
+5. **■** (Finish) shows a summary and asks whether to **Save** the session (to History and a CSV in the data folder), **Discard** it, or **Keep going**. Sessions under 30 s can only be discarded. **🕘** opens History.
 
 ## Using it for different sports
 
@@ -38,7 +41,15 @@ The app only uses heart rate, so it works for any steady cardio. The only sport-
 
 If the value includes a unit, it's shown and spoken as written. If it doesn't, "spm" is added.
 Coaching notes are free text, so put sport-specific tips there.
-The built-in beginner plans were written for rowing, so their notes mention rowing technique. Duplicate them in the plan editor and adjust the notes for other sports.
+The built-in plans are sport-neutral. There are two for each fitness level:
+
+| Level | Plans |
+|---|---|
+| Beginner | Easy intervals · 25 min (3 × 4 min Z2), Steady · 30 min (lower Z2, with a talk-check message) |
+| Average | Endurance · 45 min (32 min Z2), Tempo 3 × 8 min (Z3) |
+| Athlete | Threshold 4 × 8 min (Z4), VO2max 5 × 3 min (Z5) |
+
+New users only see these if their data folder has no `plans.json` yet. An existing `plans.json` always wins.
 
 ## Data folder
 
@@ -237,6 +248,11 @@ The built-in plans include **"Example · narrowed Z2 targets"**, which uses low,
 If your folder already has a `plans.json` from before, it won't contain this example. Copy it in from the snippets above, or rename `plans.json` and click Reload so the app writes a new file with all the built-in plans.
 
 ---
+
+## Feedback
+
+Found a bug or have an idea? [Open an issue](https://github.com/ysoldak/hr-zone-coach/issues).
+Questions, thoughts, or just want to say how it went? Email [ysoldak@gmail.com](mailto:ysoldak@gmail.com?subject=HR%20Zone%20Coach).
 
 ## Disclaimer
 
