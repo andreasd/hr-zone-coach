@@ -1133,12 +1133,13 @@ function drawTape(ts) {
       c.beginPath(); c.moveTo(xl, 0); c.lineTo(xl + t, 0); c.lineTo(xl, t); c.fill();
       c.beginPath(); c.moveTo(xh, 0); c.lineTo(xh - t, 0); c.lineTo(xh, t); c.fill();
     }
-    // off-screen: arrow at the edge pointing to the band
-    c.font = `700 ${Math.round(H * .26)}px sans-serif`; c.fillStyle = '#fff';
-    if (xh <= 0) { c.textAlign = 'left'; c.fillText(`◀ ${bd.lo}–${bd.hi}`, 6, labelY); }
-    if (xl >= W) { c.textAlign = 'right'; c.fillText(`${bd.lo}–${bd.hi} ▶`, W - 6, labelY); }
     c.restore();
+    // off-screen: arrow at the edge pointing to the band (drawn after the ticks, over a dark backing)
+    if (xh <= 0) edge.push({ text: `◀ ${bd.lo}–${bd.hi}`, left: true, y: labelY, alpha });
+    if (xl >= W) edge.push({ text: `${bd.lo}–${bd.hi} ▶`, left: false, y: labelY, alpha });
   };
+  const edge = [], edgeFont = `700 ${Math.round(H * .26)}px sans-serif`, padX = 5, fh = H * .26;
+  const edgeBox = e => { c.font = edgeFont; const w = c.measureText(e.text).width + padX * 2, x0 = e.left ? 2 : W - 2 - w; return { x0, x1: x0 + w, y0: e.y - fh * .95, y1: e.y + fh * .25 }; };
   if (tg) band(tg, 1, H * .34);
   if (nx) band(nx, .15 + .45 * (1 - fr), H * .62, true);   // dashed, fades in from 15% to 60%, never full white
   // min–max of the last 15 s: yellow window over the tick area with markers at both ends
@@ -1154,11 +1155,24 @@ function drawTape(ts) {
     }
   }
   // ticks: every bpm, longer every 5, labels every 10
+  const boxes = edge.map(edgeBox);
   c.fillStyle = '#e6edf3'; c.textAlign = 'center'; c.font = `600 ${Math.round(H * .26)}px sans-serif`;
   for (let bpm = Math.ceil(lo); bpm <= hi; bpm++) {
     const xx = Math.round(x(bpm)) + .5, len = bpm % 10 === 0 ? H * .3 : bpm % 5 === 0 ? H * .2 : H * .1;
     c.fillRect(xx - .5, barY - len, bpm % 5 === 0 ? 2 : 1, len);
-    if (bpm % 10 === 0) c.fillText(bpm, xx, barY - H * .36);
+    if (bpm % 10 === 0) {                       // skip numbers hidden under an edge label
+      const ty = barY - H * .36, hw = c.measureText(bpm).width / 2 + 2;
+      if (!boxes.some(r => xx + hw > r.x0 && xx - hw < r.x1 && ty > r.y0 && ty - fh < r.y1)) c.fillText(bpm, xx, ty);
+    }
+  }
+  for (const e of edge) {
+    const r = edgeBox(e);
+    c.save(); c.globalAlpha *= Math.max(e.alpha, .6);
+    c.fillStyle = 'rgba(13,17,23,.85)'; c.beginPath(); c.roundRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0, 4); c.fill();
+    c.restore(); c.save(); c.globalAlpha *= e.alpha;
+    c.font = edgeFont; c.fillStyle = '#fff'; c.textAlign = e.left ? 'left' : 'right';
+    c.fillText(e.text, e.left ? 2 + padX : W - 2 - padX, e.y);
+    c.restore();
   }
   c.restore();
   // centre pointer (fixed)
