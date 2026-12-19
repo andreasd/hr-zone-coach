@@ -102,8 +102,8 @@
   #eta { text-align: center; font-size: clamp(11px, min(1.5vw, 2.3vh), 22px); min-height: 1.3em; color: color-mix(in srgb, var(--text) 80%, transparent); }
   #elapsed { position: absolute; top: 10px; right: 16px; font-size: clamp(16px, min(3vw, 4.5vh), 40px); font-variant-numeric: tabular-nums; font-weight: 600; }
   #elapsed.paused { opacity: .4; }
-  #msgBanner { position: absolute; left: 3%; right: 3%; bottom: 3%; z-index: 3; display: none; flex-direction: column; gap: .6vh;
-    align-items: center; text-align: center; padding: 1.4vh 2vw 1.8vh; border-radius: 14px; background: rgba(13,17,23,.9);
+  #msgBanner { position: absolute; inset: 0; z-index: 3; display: none; flex-direction: column; gap: .6vh;
+    align-items: center; justify-content: center; text-align: center; padding: 1.4vh 2vw 1.8vh; border-radius: 14px; background: rgba(13,17,23,.96);
     border: 2px solid #fde047; box-shadow: 0 0 30px rgba(253,224,71,.35); }
   #msgBanner.on { display: flex; animation: msgIn .35s ease-out; }
   @keyframes msgIn { from { transform: translateY(20px); opacity: 0; } }
@@ -118,7 +118,7 @@
   .rung.target { opacity: .7; outline: 2px dashed #fff; outline-offset: -4px; }
   .rung.active { opacity: 1; transform: scale(1.06); box-shadow: 0 0 0 3px #fff; }
 
-  #bottom { grid-row: 3; grid-column: 1 / span 2; display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 10px; height: clamp(120px, 24vh, 210px); }
+  #bottom { position: relative; grid-row: 3; grid-column: 1 / span 2; display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 10px; height: clamp(120px, 24vh, 210px); }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; min-width: 0; }
   #chartCard { position: relative; overflow: hidden; }
   #chart { position: absolute; inset: 8px 10px; width: calc(100% - 20px); height: calc(100% - 16px); display: block; }
@@ -207,7 +207,6 @@
   <section id="hero">
     <div id="battery"></div>
     <div id="elapsed">00:00</div>
-    <div id="msgBanner"><div id="msgText"></div><div id="msgLeft"></div></div>
     <div id="hrCol">
       <div id="hrRow"><div id="trend"></div><div id="hr" class="stale">--</div></div>
       <canvas id="tape"></canvas>
@@ -225,6 +224,7 @@
   <div id="bottom">
     <div class="card" id="chartCard"><canvas id="chart"></canvas></div>
     <div class="card" id="stats"></div>
+    <div id="msgBanner"><div id="msgText"></div><div id="msgLeft"></div></div>
   </div>
 </main>
 
@@ -236,6 +236,7 @@
     <label>Date of birth</label><div><input id="pDob" type="date"> <span class="hint" id="pAgeOut"></span></div>
     <label>Sex</label><select id="pSex"><option value="m">Male</option><option value="f">Female</option></select>
     <label>Weight</label><div><input id="pWeight" type="number" min="30" max="200" step="0.5"> <span class="hint">kg. Used for calorie estimates</span></div>
+    <label>Calorie factor</label><div><input id="pKcal" type="number" min="0.3" max="2" step="0.01" placeholder="1.00"> <span class="hint">multiplies the heart-rate calorie estimate. To calibrate, divide a trusted reading (e.g. a sports watch) by the app's figure for the same session</span></div>
     <label>Max HR</label><div><input id="pMax" type="number" min="120" max="230"> <label><input id="pMaxAuto" type="checkbox"> auto (220 − age)</label></div>
     <label>Resting HR</label><div><input id="pRest" type="number" min="30" max="100" placeholder="opt."> <span class="hint">optional. Needed for the HR-reserve method</span></div>
     <label>LT2 HR</label><div><input id="pLt2" type="number" min="90" max="220" placeholder="opt."> <span class="hint">lactate threshold 2 / anaerobic threshold. Needed for the LT2 method</span></div>
@@ -663,12 +664,12 @@ function skipBlock() {
 }
 
 // ---------- live HR ----------
-let curHR = null, lastHRAt = 0;
+let curHR = null, lastHRAt = 0, curSrc = null;   // curSrc: 'Demo' or 'BT: <device name>'
 const live = [];            // {t, hr} raw readings, last 60 s (for trend)
 const recent = [];          // 1 Hz values, last 10 min (chart when idle)
-function onHR(hr) {
+function onHR(hr, src) {
   if (!hr || hr < 25 || hr > 250) return;
-  curHR = hr; lastHRAt = Date.now();
+  curHR = hr; lastHRAt = Date.now(); curSrc = src;
   live.push({ t: lastHRAt, hr });
   while (live.length && live[0].t < lastHRAt - 60000) live.shift();
   render();
@@ -706,7 +707,7 @@ async function connectGatt() {
   const ch = await svc.getCharacteristic('heart_rate_measurement');
   ch.addEventListener('characteristicvaluechanged', e => {
     const dv = e.target.value, flags = dv.getUint8(0);
-    onHR(flags & 1 ? dv.getUint16(1, true) : dv.getUint8(1));
+    onHR(flags & 1 ? dv.getUint16(1, true) : dv.getUint8(1), 'BT: ' + (device.name || 'unnamed'));
   });
   await ch.startNotifications();
   setStatus(device.name || 'HR monitor', 'on');
@@ -734,7 +735,7 @@ function toggleDemo() {
   if (demoTimer) { stopDemo(); return; }
   unlockAudio();
   demo.hr = demo.eff = (profile().rest || 68) + 6; demo.blk = -2; demo.err = 0; demo.t = 0;
-  demoTimer = setInterval(() => onHR(demoStep()), 1000);
+  demoTimer = setInterval(() => onHR(demoStep(), 'Demo'), 1000);
   setStatus('Demo (simulated)', 'on'); $('demoBtn').textContent = 'Stop';
 }
 // Simulated athlete. Effort -> HR passes through two lags (S-shaped rise ~1 min to settle), HR drifts up slowly
@@ -832,12 +833,12 @@ function etaInfo(hr, b, z) {
 }
 
 // ---------- session ----------
-var session = { running: false, active: false, start: null, elapsed: 0, hr: [], ts: [], blk: [], zoneSecs: [0, 0, 0, 0, 0, 0], kcal: 0, plan: null, msgDone: new Set() };
+var session = { running: false, active: false, start: null, elapsed: 0, hr: [], ts: [], blk: [], src: [], zoneSecs: [0, 0, 0, 0, 0, 0], kcal: 0, plan: null, msgDone: new Set() };
 function startSession() {
   if (session.active && !session.running) ensureDirPermission();
   unlockAudio(); demo.blk = -2;
   if (session.active && !session.running) { session.running = true; updateButtons(); requestWake(); return; }
-  Object.assign(session, { running: true, active: true, start: Date.now(), elapsed: 0, hr: [], ts: [], blk: [], zoneSecs: [0, 0, 0, 0, 0, 0], kcal: 0,
+  Object.assign(session, { running: true, active: true, start: Date.now(), elapsed: 0, hr: [], ts: [], blk: [], src: [], zoneSecs: [0, 0, 0, 0, 0, 0], kcal: 0,
     plan: configuredPlan(), msgDone: new Set() });
   ensureDirPermission();   // ask now, while we have a click, so saving at the end works
   lastPeriodic = 0; lastBlockIdx = -1; blockChangedAt = 0; updateButtons(); requestWake();
@@ -847,7 +848,7 @@ function pauseSession() { session.running = false; updateButtons(); }
 // Discard: end the session without saving anything (no History entry, no CSV).
 function discardSession() {
   if (!session.active) return;
-  Object.assign(session, { running: false, active: false, elapsed: 0, hr: [], ts: [], blk: [], zoneSecs: [0, 0, 0, 0, 0, 0], kcal: 0, plan: null, msgDone: new Set() });
+  Object.assign(session, { running: false, active: false, elapsed: 0, hr: [], ts: [], blk: [], src: [], zoneSecs: [0, 0, 0, 0, 0, 0], kcal: 0, plan: null, msgDone: new Set() });
   updateButtons(); releaseWake(); lastBlockIdx = -1;
   speak('Session discarded'); toast('Session discarded. Nothing was saved.');
   render();
@@ -879,10 +880,11 @@ function finishSession() {
       plan: plan().segs.length ? plan().name : null,
       bounds: zoneBounds(p), zoneNames: p.zones.map(z => z.name), hr: session.hr, zoneSecs: session.zoneSecs,
       avg: vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null,
-      max: vals.length ? Math.max(...vals) : null, kcal: Math.round(session.kcal), band: compressBand(session.blk) };
+      max: vals.length ? Math.max(...vals) : null, kcal: Math.round(session.kcal), band: compressBand(session.blk),
+      source: [...new Set(session.src.filter(Boolean))].join(', ') || null };
     const all = loadSessions(); all.unshift(rec);
     try { localStorage.setItem(LS_SESS, JSON.stringify(all)); } catch { alert('Storage full. Delete some old sessions in History.'); }
-    saveSessionCsv(rec, p, { ts: session.ts, blk: session.blk });
+    saveSessionCsv(rec, p, { ts: session.ts, blk: session.blk, src: session.src });
     speak(`Session finished. ${Math.round(session.elapsed / 60)} minutes, average ${rec.avg ?? 'unknown'}`);
   }
   render();
@@ -901,13 +903,13 @@ function compressBand(blk) {
 function kcalPerMin(hr, p) {  // Keytel et al. 2005
   const k = p.sex === 'f' ? (-20.4022 + 0.4472 * hr - 0.1263 * p.weight + 0.074 * ageOf(p))
                           : (-55.0969 + 0.6309 * hr + 0.1988 * p.weight + 0.2017 * ageOf(p));
-  return Math.max(0, k / 4.184);
+  return Math.max(0, k / 4.184) * (p.kcalFactor > 0 ? p.kcalFactor : 1);
 }
 function sessionTick() {
   const v = hasSignal() ? curHR : null;
   recent.push(v); if (recent.length > 600) recent.shift();
   if (!session.running) return;
-  session.elapsed++; session.hr.push(v); session.ts.push(Date.now());
+  session.elapsed++; session.hr.push(v); session.ts.push(Date.now()); session.src.push(v ? curSrc : null);
   const pl = plan(), pos = pl.segs.length ? planPos(pl, session.elapsed - 1) : null;
   if (pos?.seg) { const { lo, hi } = segTarget(pos.seg, profile()); session.blk.push({ label: pos.seg.label, lo, hi }); }
   else session.blk.push(pos ? { label: 'after plan' } : null);
@@ -1162,7 +1164,7 @@ function escapeHtml(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;
 function openProfile(p) {
   draft = JSON.parse(JSON.stringify(p));
   $('pName').value = draft.name; $('pDob').value = draft.dob || ''; $('pDob').max = new Date().toISOString().slice(0, 10); $('pSex').value = draft.sex; $('pWeight').value = draft.weight;
-  $('pMaxAuto').checked = draft.maxAuto; $('pMax').value = maxHR(draft); $('pRest').value = draft.rest ?? ''; $('pLt2').value = draft.lt2 ?? '';
+  $('pMaxAuto').checked = draft.maxAuto; $('pMax').value = maxHR(draft); $('pRest').value = draft.rest ?? ''; $('pLt2').value = draft.lt2 ?? ''; $('pKcal').value = draft.kcalFactor ?? '';
   $('pMethod').value = draft.method;
   $('pDelete').disabled = state.profiles.length < 2 || !state.profiles.some(x => x.id === draft.id);
   renderZoneRows(); $('profileDlg').showModal(); updateZoneRanges();
@@ -1171,6 +1173,7 @@ function readDraft() {
   draft.name = $('pName').value.trim() || 'Profile'; draft.dob = $('pDob').value || null;
   $('pAgeOut').textContent = draft.dob ? `age ${ageOf(draft)}` : `required (age ${ageOf(draft)} used until set)`; draft.sex = $('pSex').value;
   draft.weight = +$('pWeight').value || 75; draft.maxAuto = $('pMaxAuto').checked;
+  { const f = +$('pKcal').value; if (f > 0) draft.kcalFactor = Math.round(f * 100) / 100; else delete draft.kcalFactor; }
   draft.max = +$('pMax').value || 220 - ageOf(draft); draft.rest = +$('pRest').value || null; draft.lt2 = +$('pLt2').value || null; draft.method = $('pMethod').value;
   if (draft.maxAuto) $('pMax').value = 220 - ageOf(draft);
   $('pMax').disabled = draft.maxAuto;
@@ -1245,7 +1248,7 @@ let selSess = null;
 function renderHistory() {
   const all = loadSessions();
   $('histList').innerHTML = all.length ? all.map(s => `<div class="hrow ${s.id === selSess ? 'sel' : ''}" data-id="${s.id}">
-    <span>${new Date(s.start).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} · ${escapeHtml(s.profile)}${s.plan ? ' · ' + escapeHtml(s.plan) : ''}</span>
+    <span>${new Date(s.start).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} · ${escapeHtml(s.profile)}${s.plan ? ' · ' + escapeHtml(s.plan) : ''}${s.source ? ` <span style="color:var(--muted)">· ${escapeHtml(s.source)}</span>` : ''}</span>
     <span>${fmtTime(s.duration)}</span><span>avg ${s.avg ?? '–'}</span><span>max ${s.max ?? '–'}</span><span>${s.kcal} kcal</span></div>`).join('')
     : '<p style="color:var(--muted)">No sessions yet. Start one from the main screen; sessions shorter than 30 s are not saved.</p>';
   $('histList').querySelectorAll('.hrow').forEach(r => r.onclick = () => { selSess = r.dataset.id; renderHistory(); });
@@ -1318,11 +1321,11 @@ async function saveSessionCsv(rec, p, extra) {
   const stamp = isoLocal(rec.start).slice(0, 19).replace('T', '_').replace(/:/g, '-');
   const folder = safeName(p.name), fname = `${stamp}.csv`, age = ageOf(p, new Date(rec.start));
   const lines = [csvRow(['timestamp', 'elapsed_s', 'session_id', 'profile_id', 'profile_name', 'age', 'max_hr_setting', 'zone_method', 'lt2_hr', 'plan', 'block',
-    'target_lo', 'target_hi', 'hr', 'zone'])];
+    'target_lo', 'target_hi', 'hr', 'zone', 'source'])];
   rec.hr.forEach((v, i) => {
     const bk = extra.blk[i];
     lines.push(csvRow([isoLocal(extra.ts[i]), i + 1, rec.id, rec.profileId, rec.profile, age, maxHR(p), p.method, p.lt2, rec.plan, bk?.label, bk?.lo, bk?.hi,
-      v, v ? zoneOf(v, rec.bounds) : null]));
+      v, v ? zoneOf(v, rec.bounds) : null, extra.src?.[i]]));
   });
   const detail = lines.join('\n') + '\n';
   if (dirHandle && await ensureDirPermission()) {

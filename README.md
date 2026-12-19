@@ -56,7 +56,7 @@ When you choose a folder or click **Reload**, any existing `profiles.json` and `
 
 The data folder holds personal health data. If you keep it inside this repository, `.gitignore` already excludes `data/`.
 
-Session CSV columns: `timestamp, elapsed_s, session_id, profile_id, profile_name, age, max_hr_setting, zone_method, lt2_hr, plan, block, target_lo, target_hi, hr, zone`.
+Session CSV columns: `timestamp, elapsed_s, session_id, profile_id, profile_name, age, max_hr_setting, zone_method, lt2_hr, plan, block, target_lo, target_hi, hr, zone, source`. `source` is where that second's heart rate came from: `Demo` or `BT: <monitor name>`, and it is empty when there was no signal.
 `timestamp` is local time with the timezone offset. `elapsed_s` counts only seconds when the session wasn't paused.
 
 ## Profiles and zones
@@ -72,6 +72,8 @@ Each profile has a date of birth (the app calculates the age), sex, weight, an o
 Each zone runs from its own start up to 1 bpm below the next zone's start. Z5 runs up to max HR.
 
 ---
+
+**Calories** are estimated from heart rate, weight, age and sex (Keytel formula). This formula often overestimates for fit people, so each profile has an optional **calorie factor**. To set it, divide a reading you trust from the same session (e.g. a sports watch) by the app's figure. For example, 356 ÷ 466 gives 0.76.
 
 ## Plan editor
 
