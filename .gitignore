@@ -1,0 +1,8 @@
+# Personal health data: profiles, plans and session logs written by the app
+data/
+
+# OS / editor clutter
+.DS_Store
+*.swp
+.vscode/
+.idea/

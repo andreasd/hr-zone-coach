@@ -1,0 +1,1322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HR Zone Coach</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --line: #2a313c; --text: #e6edf3; --muted: #8b949e;
+    --zc: #475569;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+  button, select, input { font: inherit; color: inherit; }
+  button { background: #21262d; border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+  button:hover { background: #30363d; }
+  button.primary { background: #238636; border-color: #2ea043; }
+  button.primary:hover { background: #2ea043; }
+  button.danger { background: #8b1d1d; border-color: #b62324; }
+  button:disabled { opacity: .45; cursor: default; }
+  select, input { background: #0d1117; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
+  input[type=number] { width: 80px; }
+  input[type=checkbox] { width: 18px; height: 18px; vertical-align: middle; }
+
+  header { flex: none; display: flex; gap: 8px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header .grow { flex: 1; }
+  #status { font-size: 14px; color: var(--muted); }
+  #status .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #6e7681; margin-right: 6px; }
+  #status.on .dot { background: #3fb950; box-shadow: 0 0 8px #3fb950; }
+  #status.warn .dot { background: #d29922; }
+
+  main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) clamp(70px, 9vw, 120px); grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; padding: 10px; min-height: 0; overflow: hidden; }
+  #planBar { grid-column: 1 / span 2; grid-row: 1; display: grid; grid-template-columns: 1fr auto 1fr; gap: 4px 16px; align-items: center;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 8px 14px; }
+  #pbNow { border-left: 6px solid var(--tc, #555); padding-left: 10px; }
+  #pbNext { text-align: right; opacity: .75; }
+  .pbl { font-size: 11px; letter-spacing: .1em; color: var(--muted); }
+  #pbNowName, #pbNextName { font-size: clamp(15px, 2.8vh, 26px); font-weight: 700; }
+  #pbNowTarget, #pbNextTarget { font-size: clamp(12px, 1.8vh, 16px); color: var(--muted); }
+  #pbCount { font-size: clamp(26px, 6.5vh, 60px); font-weight: 800; font-variant-numeric: tabular-nums; }
+  #pbStrip { grid-column: 1 / span 3; position: relative; display: flex; gap: 2px; height: 10px; }
+  #pbStrip i { border-radius: 3px; opacity: .8; }
+  #pbStrip b { position: absolute; top: -4px; bottom: -4px; width: 3px; background: #fff; border-radius: 2px; }
+  #hint { display: none; flex-direction: column; align-items: center; text-align: center; padding: 1vh 1vw; border-radius: 14px;
+    font-size: clamp(18px, min(3.6vw, 6vh), 64px); font-weight: 900; letter-spacing: .02em; line-height: 1.05; }
+  #hint small { font-size: clamp(11px, .36em, 22px); font-weight: 600; letter-spacing: 0; opacity: .92; margin-top: .4vh; line-height: 1.25; }
+  #hint.ok, #hint.hi, #hint.lo { display: flex; }
+  #hint.ok { background: rgba(0,0,0,.28); font-size: clamp(16px, min(2.6vw, 4.5vh), 44px); }
+  #hint.hi { background: #ea580c; box-shadow: 0 0 30px #ea580c; animation: throb 1s infinite; }
+  #hint.lo { background: #2563eb; box-shadow: 0 0 30px #2563eb; animation: throb 1s infinite; }
+  @keyframes throb { 50% { transform: scale(1.05); } }
+  #hero.off-hi { border-color: #ea580c; border-width: 8px; animation: edgeHi 1s infinite; }
+  #hero.off-lo { border-color: #2563eb; border-width: 8px; animation: edgeLo 1s infinite; }
+  @keyframes edgeHi { 50% { box-shadow: inset 0 0 70px 10px #ea580c; } }
+  @keyframes edgeLo { 50% { box-shadow: inset 0 0 70px 10px #2563eb; } }
+  #hero, #ladder { grid-row: 2; }
+  #hero { position: relative; border-radius: 18px; overflow: hidden; display: flex; flex-direction: row; align-items: center; justify-content: center;
+    gap: 2.5vw; padding: clamp(34px, 6vh, 60px) 2vw 2vh;
+    background: radial-gradient(ellipse at center, color-mix(in srgb, var(--zc) 45%, transparent), color-mix(in srgb, var(--zc) 12%, var(--bg)));
+    border: 3px solid var(--zc); transition: background .6s, border-color .6s; min-height: 0; }
+  #hero.flash { animation: flash .9s ease-out 2; }
+  @keyframes flash { 0% { box-shadow: inset 0 0 0 0 var(--zc); } 50% { box-shadow: inset 0 0 120px 30px var(--zc); } 100% { box-shadow: inset 0 0 0 0 var(--zc); } }
+  #hrCol { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+  #side { flex: 0 1 36%; min-width: 0; display: flex; flex-direction: column; gap: 1.2vh; justify-content: center; }
+  #hrRow { display: flex; align-items: center; gap: 1vw; line-height: .9; }
+  #hr { font-size: clamp(60px, min(17vw, 36vh), 340px); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+  #hr.stale { opacity: .3; }
+  #trend { font-size: clamp(24px, min(5vw, 9vh), 100px); width: 1em; text-align: center; opacity: .85; }
+  #limits { font-size: clamp(16px, min(3.4vw, 5.5vh), 56px); white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #limits small { font-size: .5em; color: color-mix(in srgb, var(--text) 70%, transparent); font-weight: 500; }
+  #clues { display: flex; flex-direction: column; gap: .8vh; font-size: clamp(12px, min(1.8vw, 2.8vh), 26px); font-variant-numeric: tabular-nums; }
+  .clue { padding: .5vh 12px; border-radius: 10px; background: rgba(0,0,0,.28); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .clue.near { outline: 3px solid #fff; animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { outline-color: transparent; } }
+  #eta { text-align: center; font-size: clamp(11px, min(1.5vw, 2.3vh), 22px); min-height: 1.3em; color: color-mix(in srgb, var(--text) 80%, transparent); }
+  #elapsed { position: absolute; top: 10px; right: 16px; font-size: clamp(16px, min(3vw, 4.5vh), 40px); font-variant-numeric: tabular-nums; font-weight: 600; }
+  #elapsed.paused { opacity: .4; }
+  #battery { position: absolute; top: 14px; left: 18px; font-size: 14px; color: var(--muted); }
+
+  #ladder { display: flex; flex-direction: column-reverse; gap: 4px; position: relative; }
+  .rung { flex: 1; min-height: 0; border-radius: 10px; display: flex; flex-direction: column; justify-content: center; align-items: center; opacity: .35;
+    font-weight: 700; font-size: 15px; transition: opacity .3s, transform .3s; font-variant-numeric: tabular-nums; }
+  .rung span { font-size: 12px; font-weight: 500; }
+  .rung.target { opacity: .7; outline: 2px dashed #fff; outline-offset: -4px; }
+  .rung.active { opacity: 1; transform: scale(1.06); box-shadow: 0 0 0 3px #fff; }
+
+  #bottom { grid-row: 3; grid-column: 1 / span 2; display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 10px; height: clamp(120px, 24vh, 210px); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; min-width: 0; }
+  #chartCard { position: relative; overflow: hidden; }
+  #chart { position: absolute; inset: 8px 10px; width: calc(100% - 20px); height: calc(100% - 16px); display: block; }
+  #stats { overflow: hidden; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px 10px; align-content: start; }
+  #stats .k { color: var(--muted); font-size: 12px; }
+  #stats .v { font-size: clamp(15px, 2.6vh, 22px); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .tiz { grid-column: 1 / span 3; display: grid; grid-template-columns: 26px 1fr 52px; gap: 6px; align-items: center; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .tiz .bar { height: 10px; border-radius: 5px; background: #21262d; overflow: hidden; }
+  .tiz .bar i { display: block; height: 100%; }
+
+  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 16px; padding: 20px; max-width: 760px; width: 92vw; }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  dialog h2 { margin: 0 0 14px; }
+  .form { display: grid; grid-template-columns: 150px 1fr; gap: 10px 14px; align-items: center; }
+  .form .hint { color: var(--muted); font-size: 13px; }
+  .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
+  .actions .grow { flex: 1; }
+  #planDlg { max-width: 1240px; width: 96vw; }
+  .pe-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+  .pe-wrap { max-height: 42vh; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+  table.pe { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  table.pe th { position: sticky; top: 0; background: #1c2129; text-align: left; padding: 6px; font-weight: 600; color: var(--muted); z-index: 1; }
+  table.pe td { padding: 4px 6px; border-top: 1px solid var(--line); white-space: nowrap; }
+  table.pe input, table.pe select { padding: 4px 6px; font-size: 13px; }
+  table.pe tr.bad td { background: rgba(182, 35, 36, .18); }
+  table.pe .res { color: var(--muted); min-width: 92px; }
+  table.pe .ra button { padding: 3px 7px; font-size: 12px; }
+  table.pe .zc { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: middle; }
+  #peChart { width: 100%; height: 150px; display: block; margin-top: 10px; }
+  #peInfo { display: flex; gap: 16px; align-items: baseline; margin-top: 8px; font-size: 14px; }
+  #peErr { color: #ff7b72; font-size: 13px; white-space: pre-line; }
+  table.zt { width: 100%; border-collapse: collapse; margin-top: 14px; font-variant-numeric: tabular-nums; }
+  table.zt td, table.zt th { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+  table.zt input { width: 64px; }
+  .sw { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: middle; margin-right: 6px; }
+  #histList { max-height: 300px; overflow: auto; }
+  .hrow { display: grid; grid-template-columns: 1fr auto auto auto auto; gap: 14px; align-items: center; padding: 8px; border-bottom: 1px solid var(--line); cursor: pointer; font-variant-numeric: tabular-nums; }
+  .hrow:hover { background: #1c2129; }
+  .hrow.sel { background: #1f2a37; }
+  #histDetail canvas { width: 100%; height: 200px; display: block; margin-top: 10px; }
+  #toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #238636; color: #fff; padding: 10px 18px;
+    border-radius: 10px; font-size: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.5); opacity: 0; transition: opacity .4s; pointer-events: none; z-index: 10; }
+  #toast.show { opacity: 1; }
+  #toast.err { background: #b62324; }
+  .notice { background: #3d2e00; border: 1px solid #9e6a03; padding: 10px 14px; border-radius: 10px; margin: 10px 14px 0; display: none; }
+</style>
+</head>
+<body>
+<header>
+  <strong>❤️ HR Zone Coach</strong>
+  <select id="profileSel" title="Profile"></select>
+  <button id="editProfileBtn" title="Edit profile">✎ Profile</button>
+  <select id="planSel" title="Workout plan"></select>
+  <button id="planEditBtn" title="Create and edit workout plans">✎ Plans</button>
+  <select id="warmSel" title="Warm-up length">
+    <option value="full">Full warm-up</option><option value="half">Half warm-up</option>
+    <option value="short">2 min warm-up</option><option value="off">No warm-up</option>
+  </select>
+  <span class="grow"></span>
+  <span id="status"><span class="dot"></span><span id="statusText">Not connected</span></span>
+  <button id="connectBtn" class="primary">Connect HR monitor</button>
+  <button id="demoBtn" title="Simulated heart rate for testing">Demo</button>
+  <span style="width:10px"></span>
+  <button id="startBtn" class="primary">▶ Start session</button>
+  <button id="pauseBtn" disabled>⏸ Pause</button>
+  <button id="stopBtn" class="danger" disabled>■ Finish</button>
+  <button id="histBtn">History</button>
+  <button id="dirBtn" title="Folder where finished sessions are saved as CSV">📁 Data folder</button>
+  <button id="settingsBtn" title="Cues">🔔</button>
+  <button id="fsBtn" title="Fullscreen">⛶</button>
+</header>
+<div id="toast"></div>
+<div class="notice" id="btNotice">Web Bluetooth isn't available in this browser. Open the page in <b>Chrome</b> on your Mac. If you opened it as a file and Connect still fails, serve it locally (see README) or use Demo mode to try it out.</div>
+
+<main>
+  <section id="planBar" style="display:none">
+    <div id="pbNow"><div class="pbl">NOW</div><div id="pbNowName"></div><div id="pbNowTarget"></div></div>
+    <div id="pbCount"></div>
+    <div id="pbNext"><div class="pbl">NEXT</div><div id="pbNextName"></div><div id="pbNextTarget"></div></div>
+    <div id="pbStrip"></div>
+  </section>
+  <section id="hero">
+    <div id="battery"></div>
+    <div id="elapsed">00:00</div>
+    <div id="hrCol">
+      <div id="hrRow"><div id="trend"></div><div id="hr" class="stale">--</div></div>
+      <div id="limits">—</div>
+    </div>
+    <div id="side">
+      <div id="hint"></div>
+      <div id="clues">
+        <div class="clue" id="clueUp"></div>
+        <div class="clue" id="clueDown"></div>
+      </div>
+      <div id="eta"></div>
+    </div>
+  </section>
+  <aside id="ladder"></aside>
+  <div id="bottom">
+    <div class="card" id="chartCard"><canvas id="chart"></canvas></div>
+    <div class="card" id="stats"></div>
+  </div>
+</main>
+
+<!-- Profile dialog -->
+<dialog id="profileDlg">
+  <h2>Profile</h2>
+  <div class="form">
+    <label>Name</label><input id="pName" type="text">
+    <label>Date of birth</label><div><input id="pDob" type="date"> <span class="hint" id="pAgeOut"></span></div>
+    <label>Sex</label><select id="pSex"><option value="m">Male</option><option value="f">Female</option></select>
+    <label>Weight</label><div><input id="pWeight" type="number" min="30" max="200" step="0.5"> <span class="hint">kg. Used for calorie estimates</span></div>
+    <label>Max HR</label><div><input id="pMax" type="number" min="120" max="230"> <label><input id="pMaxAuto" type="checkbox"> auto (220 − age)</label></div>
+    <label>Resting HR</label><div><input id="pRest" type="number" min="30" max="100" placeholder="opt."> <span class="hint">optional. Needed for the HR-reserve method</span></div>
+    <label>LT2 HR</label><div><input id="pLt2" type="number" min="90" max="220" placeholder="opt."> <span class="hint">lactate threshold 2 / anaerobic threshold. Needed for the LT2 method</span></div>
+    <label>Zone method</label>
+    <select id="pMethod">
+      <option value="max">% of max HR</option>
+      <option value="hrr">% of HR reserve (Karvonen)</option>
+      <option value="lt2">% of LT2 (threshold HR)</option>
+    </select>
+  </div>
+  <table class="zt">
+    <thead><tr><th>Zone</th><th>Name</th><th>From %</th><th>BPM range</th></tr></thead>
+    <tbody id="zoneRows"></tbody>
+  </table>
+  <div class="actions">
+    <button id="pDelete" class="danger">Delete</button>
+    <button id="pNew">+ New profile</button>
+    <span class="grow"></span>
+    <button id="pCancel">Cancel</button>
+    <button id="pSave" class="primary">Save</button>
+  </div>
+</dialog>
+
+<!-- Settings dialog -->
+<dialog id="settingsDlg">
+  <h2>Cues</h2>
+  <div class="form">
+    <label>Beeps</label><div><input id="sBeep" type="checkbox"> <span class="hint">rising tone = zone up, falling tone = zone down</span></div>
+    <label>Voice</label><div><input id="sVoice" type="checkbox"> <span class="hint">says the zone you just entered</span></div>
+    <label>Approach alert</label><div><input id="sApproach" type="checkbox"> <span class="hint">short tick when you're about to reach the next zone</span></div>
+    <label>Zone hold</label><div><input id="sHold" type="number" min="0" max="20"> <span class="hint">seconds in the new zone before a cue sounds (prevents chatter at boundaries)</span></div>
+    <label>Periodic update</label>
+    <select id="sPeriodic">
+      <option value="0">Off</option><option value="60">Every 1 min</option><option value="120">Every 2 min</option>
+      <option value="300">Every 5 min</option><option value="600">Every 10 min</option>
+    </select>
+    <label>Volume</label><input id="sVol" type="range" min="0" max="1" step="0.05">
+  </div>
+  <div class="actions"><button id="sTest">Test cues</button><span class="grow"></span><button id="sClose" class="primary">Done</button></div>
+</dialog>
+
+<!-- Plan editor dialog -->
+<dialog id="planDlg">
+  <h2>Plan editor</h2>
+  <div class="pe-top">
+    <select id="peSel" title="Plan to edit"></select>
+    <input id="peName" type="text" placeholder="Plan name" style="flex:1;min-width:240px">
+    <button id="peNew">+ New</button>
+    <button id="peDup">⧉ Duplicate</button>
+    <button id="peDel" class="danger">Delete</button>
+  </div>
+  <div class="pe-wrap">
+    <table class="pe">
+      <thead><tr><th>#</th><th>Label</th><th>Duration</th><th>Target type</th><th>Target</th><th id="peResHead">BPM</th>
+        <th>Cadence</th><th>Note</th><th>Warm-up</th><th></th></tr></thead>
+      <tbody id="peRows"></tbody>
+    </table>
+  </div>
+  <div id="peInfo"><button id="peAdd">+ Add segment</button><span id="peTotal"></span><span id="peErr"></span></div>
+  <canvas id="peChart"></canvas>
+  <div class="actions">
+    <span class="hint" style="color:var(--muted);font-size:13px">BPM and the preview use the selected profile’s zones. Save writes <code>plans.json</code> to the data folder.</span>
+    <span class="grow"></span>
+    <button id="peCancel">Cancel</button>
+    <button id="peSave" class="primary">Save all plans</button>
+  </div>
+</dialog>
+
+<!-- Data folder dialog -->
+<dialog id="dirDlg">
+  <h2>Data folder</h2>
+  <p id="dirInfo"></p>
+  <p class="hint" style="color:var(--muted);font-size:14px;line-height:1.5">
+    In the folder:<br>
+    <code>profiles.json</code>: your profiles, saved whenever you edit one.<br>
+    <code>plans.json</code>: workout plans. Edit it in a text editor, then click <b>Reload</b>. The format, including narrowed targets (<code>within</code>, <code>pct</code>, <code>bpm</code>), is documented in <b>README.md</b> next to index.html.<br>
+    <code>&lt;profile&gt;/&lt;date_time&gt;.csv</code>: one file per finished session.<br>
+    If the folder already has profiles.json or plans.json, those files are used. Otherwise the app creates them.
+  </p>
+  <div class="actions">
+    <button id="dirChoose">Choose folder…</button>
+    <button id="dirReload">Reload from folder</button>
+    <span class="grow"></span>
+    <button id="dirClose" class="primary">Close</button>
+  </div>
+</dialog>
+
+<!-- History dialog -->
+<dialog id="histDlg">
+  <h2>History</h2>
+  <div id="histList"></div>
+  <div id="histDetail"></div>
+  <div class="actions">
+    <button id="hDelete" class="danger" disabled>Delete selected</button>
+    <button id="hExport" disabled>Export CSV</button>
+    <span class="grow"></span>
+    <button id="hClose" class="primary">Close</button>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+// ---------- constants ----------
+const ZONE_COLORS = ['#475569', '#94a3b8', '#3b82f6', '#22c55e', '#f59e0b', '#ef4444'];
+const DEFAULT_ZONES = [
+  { name: 'Recovery', from: 50 }, { name: 'Endurance', from: 60 }, { name: 'Tempo', from: 70 },
+  { name: 'Threshold', from: 80 }, { name: 'Maximum', from: 90 },
+];
+const LS_STATE = 'rowhr.state', LS_SESS = 'rowhr.sessions';
+const $ = id => document.getElementById(id);
+const fmtTime = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : String(m).padStart(2, '0')) + ':' + String(ss).padStart(2, '0'); };
+
+// ---------- state ----------
+let state = loadState();
+function defaultProfile(name = 'Me') {
+  return { id: crypto.randomUUID(), name, dob: null, age: 40, sex: 'm', weight: 80, maxAuto: true, max: 180, rest: null, method: 'max',
+    zones: DEFAULT_ZONES.map(z => ({ ...z })) };
+}
+function loadState() {
+  try { const s = JSON.parse(localStorage.getItem(LS_STATE)); if (s && s.profiles?.length) return s; } catch {}
+  const p = defaultProfile();
+  return { profiles: [p], activeId: p.id,
+    planId: 'free', settings: { beep: true, voice: true, approach: true, hold: 3, periodic: 0, vol: 0.7 } };
+}
+function saveState() { localStorage.setItem(LS_STATE, JSON.stringify(state)); }
+const profile = () => state.profiles.find(p => p.id === state.activeId) || state.profiles[0];
+function ageOf(p, at = new Date()) {   // whole years from date of birth; falls back to stored age for old profiles
+  if (!p.dob) return p.age || 40;
+  const [y, m, d] = p.dob.split('-').map(Number);
+  return at.getFullYear() - y - (at.getMonth() + 1 < m || (at.getMonth() + 1 === m && at.getDate() < d) ? 1 : 0);
+}
+const maxHR = p => p.maxAuto ? 220 - ageOf(p) : p.max;
+
+// bounds[i] = lower bpm of zone i+1 (i=0..4); bounds[5] = max HR
+// % of the profile's basis (max HR, HR reserve or LT2, per its zone method) -> bpm
+function convPct(p, pct) {
+  const mx = maxHR(p), rest = p.rest || 0;
+  return p.method === 'hrr' && p.rest ? Math.round(rest + pct / 100 * (mx - rest))
+    : p.method === 'lt2' && p.lt2 ? Math.round(pct / 100 * p.lt2) : Math.round(pct / 100 * mx);
+}
+const basisName = p => p.method === 'hrr' && p.rest ? 'HRR' : p.method === 'lt2' && p.lt2 ? 'LT2' : 'max HR';
+function zoneBounds(p) { return [...p.zones.map(z => convPct(p, z.from)), maxHR(p)]; }
+function zoneOf(hr, b) { for (let i = 5; i >= 1; i--) if (hr >= b[i - 1]) return i; return 0; }
+const zoneLabel = (z, p) => z === 0 ? 'Below zone 1' : `Zone ${z} · ${p.zones[z - 1].name}`;
+
+// ---------- plans ----------
+const MIN = 60;
+const seg = (label, dur, lo, hi, spm, note = '', within = null) =>
+  ({ label, dur, z: [lo, hi], t: within ? { type: 'within', range: within } : { type: 'zones' }, spm, note });
+const WARMUP = seg('Warm-up', 5 * MIN, 1, 2, '18–20', '2 min arms only → arms + body → full stroke');
+const COOLDOWN = seg('Cool-down', 3 * MIN, 1, 1, '18', 'easy, relaxed');
+function steadyBlocks(n, len) {
+  const s = [WARMUP];
+  for (let i = 1; i <= n; i++) {
+    if (i < n) s.push(seg(`Steady ${i}`, len, 2, 2, '20–22'), seg('Easy', MIN, 1, 1, '18'));
+    else s.push(seg(`Steady ${i}`, len - 30, 2, 2, '20–22'), seg('Firmer finish', 30, 2, 3, '22–24', 'a little firmer, low Z3 is OK'));
+  }
+  return [...s, COOLDOWN];
+}
+const FREE_PLAN = { id: 'free', name: 'Free row (no plan)', segs: [] };
+const DEFAULT_PLANS = [
+  { id: 'b12-2', name: 'Beginner wk 1–2 · 2 × 4 min', segs: steadyBlocks(2, 4 * MIN) },
+  { id: 'b12-3', name: 'Beginner wk 1–2 · 3 × 4 min', segs: steadyBlocks(3, 4 * MIN) },
+  { id: 'b12-4', name: 'Beginner wk 1–2 · 4 × 4 min', segs: steadyBlocks(4, 4 * MIN) },
+  { id: 'b34-3', name: 'Beginner wk 3–4 · 3 × 6 min', segs: steadyBlocks(3, 6 * MIN) },
+  { id: 'b56-steady', name: 'Beginner wk 5–6 · 20 min steady', segs: [WARMUP, seg('Steady', 20 * MIN, 2, 2, '20–22'), COOLDOWN] },
+  { id: 'b56-pick', name: 'Beginner wk 5–6 · Z3 pick-ups', segs: [WARMUP, seg('Steady', 5 * MIN, 2, 2, '20–22'),
+    ...[1, 2, 3, 4].flatMap(i => [seg(`Pick-up ${i}`, MIN, 3, 3, '24–26', 'firmer legs, still controlled'), seg('Easy', 2 * MIN, 1, 2, '18–20')]),
+    seg('Steady', 3 * MIN, 2, 2, '20–22'), COOLDOWN] },
+  { id: 'example-narrow', name: 'Example · narrowed Z2 targets', segs: [WARMUP,
+    seg('Low Z2', 6 * MIN, 2, 2, '20', 'bottom half of zone 2', [0, 50]),
+    seg('Easy', MIN, 1, 1, '18'),
+    seg('High Z2', 6 * MIN, 2, 2, '22', 'top half of zone 2', [50, 100]),
+    seg('Easy', MIN, 1, 1, '18'),
+    seg('Mid Z2', 6 * MIN, 2, 2, '20–22', 'middle of zone 2, stay steady', [25, 75]), COOLDOWN] },
+];
+let PLANS = [FREE_PLAN, ...DEFAULT_PLANS];
+try { const c = JSON.parse(localStorage.getItem('rowhr.plans')); if (c) PLANS = [FREE_PLAN, ...plansFromJson(c).plans]; } catch {}
+const basePlan = () => PLANS.find(p => p.id === state.planId) || PLANS[0];
+// Warm-up option: segments marked "warmup": true, or labelled "Warm…", are kept, halved, cut to 2 min or dropped
+const isWarmup = s => s.warmup === true || (s.warmup !== false && /^\s*warm/i.test(s.label));
+const warmMode = () => state.settings.warmup || 'full';
+function applyWarmup(pl, mode) {
+  if (mode === 'full' || !pl.segs.some(isWarmup)) return pl;
+  const segs = pl.segs.flatMap(s => !isWarmup(s) ? [s] : mode === 'off' ? []
+    : [{ ...s, dur: mode === 'half' ? Math.max(30, Math.round(s.dur / 60) * 30) : Math.min(s.dur, 120) }]);
+  if (!segs.length) return pl;
+  return { ...pl, segs, name: `${pl.name} · ${{ half: 'half', short: '2 min', off: 'no' }[mode]} warm-up` };
+}
+let planCache = {};
+function plan() {
+  const key = state.planId + '|' + warmMode();
+  if (planCache.key !== key || planCache.src !== PLANS) planCache = { key, src: PLANS, v: applyWarmup(basePlan(), warmMode()) };
+  return planCache.v;
+}
+// ---- plans.json format: { version, plans: [{ id, name, segments: [{ label, duration: "m:ss" | seconds, zones: 2 | [1, 2], spm?, note? }] }] }
+const fmtDur = d => `${Math.floor(d / 60)}:${String(d % 60).padStart(2, '0')}`;
+const parseDur = d => typeof d === 'number' ? Math.round(d) : /^\s*\d+:\d{1,2}\s*$/.test(String(d)) ? (([m, s]) => +m * 60 + +s)(String(d).split(':')) : NaN;
+function plansToJson(list) {
+  return { version: 1, plans: list.filter(p => p.segs.length).map(p => ({ id: p.id, name: p.name,
+    segments: p.segs.map(s => ({ label: s.label, duration: fmtDur(s.dur),
+      ...(s.t.type === 'pct' ? { pct: s.t.range } : s.t.type === 'bpm' ? { bpm: s.t.range } : { zones: s.z[0] === s.z[1] ? s.z[0] : s.z }),
+      ...(s.t.type === 'within' ? { within: s.t.range } : {}),
+      ...(s.spm ? { spm: s.spm } : {}), ...(s.note ? { note: s.note } : {}), ...(typeof s.warmup === 'boolean' ? { warmup: s.warmup } : {}) })) })) };
+}
+function plansFromJson(o) {
+  const plans = [], errors = [], ids = new Set(['free']);
+  (Array.isArray(o?.plans) ? o.plans : []).forEach((pj, i) => {
+    const where = `plan ${i + 1}${pj?.name ? ' “' + pj.name + '”' : ''}`;
+    if (!pj || !pj.name || !Array.isArray(pj.segments) || !pj.segments.length) { errors.push(where + ': needs name and segments'); return; }
+    const segs = [];
+    for (const [k, sj] of pj.segments.entries()) {
+      const bad = msg => { errors.push(`${where}, segment ${k + 1}: ${msg}`); };
+      const dur = parseDur(sj?.duration);
+      if (!(dur > 0)) return bad('needs duration ("m:ss" or seconds)');
+      const kinds = ['zones', 'pct', 'bpm'].filter(key => sj[key] != null);
+      if (kinds.length !== 1) return bad('needs exactly one target: "zones", "pct" or "bpm"');
+      const pair = (v, min, max) => { const a = Array.isArray(v) ? v.map(Number) : null;
+        return a && a.length === 2 && a.every(n => Number.isFinite(n) && n >= min && n <= max) && a[0] < a[1] ? a : null; };
+      let z = [1, 5], t;
+      if (kinds[0] === 'zones') {
+        z = Array.isArray(sj.zones) ? sj.zones.map(Number) : [+sj.zones, +sj.zones];
+        if (z.length !== 2 || !z.every(n => Number.isInteger(n) && n >= 1 && n <= 5) || z[0] > z[1]) return bad('"zones" must be 1–5 or [lo, hi]');
+        t = { type: 'zones' };
+        if (sj.within != null) { const w = pair(sj.within, 0, 100); if (!w) return bad('"within" must be [from, to] percent of the zone, 0–100'); t = { type: 'within', range: w }; }
+      } else if (kinds[0] === 'pct') {
+        const r = pair(sj.pct, 30, 130); if (!r) return bad('"pct" must be [lo, hi] percent, e.g. [80, 85]'); t = { type: 'pct', range: r };
+      } else {
+        const r = pair(sj.bpm, 40, 230); if (!r) return bad('"bpm" must be [lo, hi], e.g. [112, 120]'); t = { type: 'bpm', range: r };
+      }
+      if (sj.within != null && kinds[0] !== 'zones') return bad('"within" only works together with "zones"');
+      if (sj.warmup != null && typeof sj.warmup !== 'boolean') return bad('"warmup" must be true or false');
+      segs.push({ label: String(sj.label || `Block ${k + 1}`), dur, z, t, spm: sj.spm ? String(sj.spm) : '', note: sj.note ? String(sj.note) : '',
+        ...(typeof sj.warmup === 'boolean' ? { warmup: sj.warmup } : {}) });
+    }
+    let id = String(pj.id || pj.name).trim(); while (ids.has(id)) id += '_'; ids.add(id);
+    plans.push({ id, name: String(pj.name), segs });
+  });
+  return { plans, errors };
+}
+const planTotal = pl => pl.segs.reduce((a, s) => a + s.dur, 0);
+function planPos(pl, t) {
+  let acc = 0;
+  for (let i = 0; i < pl.segs.length; i++) { const s = pl.segs[i]; if (t < acc + s.dur) return { i, seg: s, left: acc + s.dur - t }; acc += s.dur; }
+  return { i: pl.segs.length, seg: null, left: 0 };
+}
+const targetBpm = (z, b) => [b[z[0] - 1], z[1] === 5 ? b[5] : b[z[1]] - 1];
+// Resolve a segment's target for a profile -> { lo, hi, z: [zoneLo, zoneHi], label, narrowed }
+function segTarget(s, p) {
+  const b = zoneBounds(p), t = s.t || { type: 'zones' };
+  let lo, hi, label;
+  if (t.type === 'pct') { lo = convPct(p, t.range[0]); hi = convPct(p, t.range[1]); label = `${t.range[0]}–${t.range[1]}% ${basisName(p)}`; }
+  else if (t.type === 'bpm') { [lo, hi] = t.range; label = 'fixed'; }
+  else {
+    [lo, hi] = targetBpm(s.z, b);
+    if (t.type === 'within') { const span = hi - lo; hi = Math.round(lo + span * t.range[1] / 100); lo = Math.round(lo + span * t.range[0] / 100); }
+  }
+  const z = [Math.max(1, zoneOf(lo, b)), Math.max(1, zoneOf(hi, b))];
+  return { lo, hi, z, narrowed: t.type !== 'zones', label: label ? `${zoneText(z)} · ${label}` : zoneText(z) };
+}
+// cadence hint: a bare number/range is shown as spm (rowing); text with a unit (e.g. "85–95 rpm") is shown as is
+const cadenceText = v => /[a-z]/i.test(v) ? v : v + ' spm';
+const zoneText = z => z[0] === z[1] ? 'Z' + z[0] : `Z${z[0]}–${z[1]}`;
+const durSpeech = d => d >= 60 ? (d % 60 ? `${Math.floor(d / 60)} minutes ${d % 60} seconds` : `${d / 60} minute${d > 60 ? 's' : ''}`) : `${d} seconds`;
+
+let lastBlockIdx = -1, blockChangedAt = 0, outSince = 0, lastNudge = 0;
+function planTick() {
+  const pl = plan(); if (!pl.segs.length || !session.running) return;
+  const t = session.elapsed, pos = planPos(pl, t), now = Date.now();
+  if (pos.seg && pos.left <= 3 && state.settings.beep) tick();
+  if (pos.i !== lastBlockIdx) {
+    lastBlockIdx = pos.i; blockChangedAt = now; outSince = 0;
+    if (t > 0 && state.settings.beep) tone(1200, 0, .4);
+    if (!pos.seg) { speak('Plan complete. Well done! Keep going easy, or press finish.'); return; }
+    const s = pos.seg, tg = segTarget(s, profile());
+    speak(`${s.label}. ${tg.z[0] === tg.z[1] ? 'Zone ' + tg.z[0] : 'Zone ' + tg.z[0] + ' to ' + tg.z[1]}` +
+      (tg.narrowed ? `, ${tg.lo} to ${tg.hi} beats` : '') + `, ${durSpeech(s.dur)}.` +
+      (s.spm ? ` Cadence ${s.spm.replace(/[–-]/, ' to ')}.` : ''));
+    return;
+  }
+  // nudge when out of target for a while (not right after a block change)
+  if (!pos.seg || !hasSignal() || now - blockChangedAt < 20000) { outSince = 0; return; }
+  const { lo, hi } = segTarget(pos.seg, profile());
+  if (curHR >= lo && curHR <= hi) { outSince = 0; return; }
+  if (!outSince) outSince = now;
+  if (now - outSince >= 15000 && now - lastNudge > 45000) { lastNudge = now; speak(curHR > hi ? 'Too high. Ease off' : 'Too low. Work harder'); }
+}
+function renderPlan(b) {
+  const pl = plan(), bar = $('planBar');
+  if (!pl.segs.length) { bar.style.display = 'none'; setHint(null); return null; }
+  bar.style.display = '';
+  const total = planTotal(pl), t = session.elapsed, pos = planPos(pl, t);
+  const p = profile(), desc = s => { const t = segTarget(s, p); return `${t.label} · ${t.lo}–${t.hi} bpm${s.spm ? ' · ' + cadenceText(s.spm) : ''}`; };
+  const cur = pos.seg ? segTarget(pos.seg, p) : null;
+  if (pos.seg) {
+    const nx = pl.segs[pos.i + 1];
+    $('pbNowName').textContent = pos.seg.label;
+    $('pbNowTarget').textContent = desc(pos.seg) + (pos.seg.note ? ' — ' + pos.seg.note : '');
+    $('pbCount').textContent = fmtTime(pos.left);
+    $('pbNextName').textContent = nx ? `${nx.label} · ${fmtTime(nx.dur)}` : 'Finish';
+    $('pbNextTarget').textContent = nx ? desc(nx) : '';
+    $('pbNow').style.setProperty('--tc', ZONE_COLORS[cur.z[1]]);
+  } else {
+    $('pbNowName').textContent = 'Plan complete ✓'; $('pbNowTarget').textContent = 'Keep going easy or press Finish';
+    $('pbCount').textContent = ''; $('pbNextName').textContent = $('pbNextTarget').textContent = '';
+  }
+  $('pbStrip').innerHTML = pl.segs.map(s => `<i style="flex:${s.dur};background:${ZONE_COLORS[segTarget(s, p).z[1]]}" title="${escapeHtml(s.label)}"></i>`).join('') +
+    `<b style="left:calc(${Math.min(t / total, 1) * 100}% - 1px)"></b>`;
+  // target hint in hero
+  setHint(cur && session.active && hasSignal() ? cur : null);
+  return cur ? cur.z : null;
+}
+function setHint(tg) {
+  const h = $('hint'), hero = $('hero');
+  let cls = '';
+  if (tg) {
+    const { lo, hi } = tg, tgt = `target ${tg.label} · ${lo}–${hi} bpm`;
+    if (curHR > hi) { cls = 'hi'; h.innerHTML = `▼ EASE OFF<small>${curHR - hi} bpm too high<br>${tgt}</small>`; }
+    else if (curHR < lo) { cls = 'lo'; h.innerHTML = `▲ WORK<br>HARDER<small>${lo - curHR} bpm too low<br>${tgt}</small>`; }
+    else { cls = 'ok'; h.innerHTML = `✓ ON TARGET<small>${tgt}</small>`; }
+  } else h.innerHTML = '';
+  h.className = cls;
+  hero.classList.toggle('off-hi', cls === 'hi'); hero.classList.toggle('off-lo', cls === 'lo');
+}
+const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
+function fillPlanSel() {
+  const sorted = [FREE_PLAN, ...PLANS.filter(p => p !== FREE_PLAN).sort(byName)];
+  $('planSel').innerHTML = sorted.map(p => { const e = applyWarmup(p, warmMode());
+    return `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}${p.segs.length ? ` (${Math.round(planTotal(e) / 60)} min)` : ''}</option>`; }).join('');
+  $('planSel').value = plan().id;
+  $('warmSel').value = warmMode();
+  $('warmSel').style.display = basePlan().segs.some(isWarmup) ? '' : 'none';
+}
+$('planSel').onchange = e => { state.planId = e.target.value; saveState(); lastBlockIdx = -1; fillPlanSel(); render(); };
+$('warmSel').onchange = e => { state.settings.warmup = e.target.value; saveState(); lastBlockIdx = -1; fillPlanSel(); render(); };
+
+// ---------- live HR ----------
+let curHR = null, lastHRAt = 0;
+const live = [];            // {t, hr} raw readings, last 60 s (for trend)
+const recent = [];          // 1 Hz values, last 10 min (chart when idle)
+function onHR(hr) {
+  if (!hr || hr < 25 || hr > 250) return;
+  curHR = hr; lastHRAt = Date.now();
+  live.push({ t: lastHRAt, hr });
+  while (live.length && live[0].t < lastHRAt - 60000) live.shift();
+  render();
+}
+const hasSignal = () => curHR != null && Date.now() - lastHRAt < 5000;
+function trendPerMin() {   // linear regression over last 15 s
+  const now = Date.now(), pts = live.filter(x => x.t > now - 15000);
+  if (pts.length < 4) return 0;
+  const n = pts.length, mt = pts.reduce((a, x) => a + x.t, 0) / n, mh = pts.reduce((a, x) => a + x.hr, 0) / n;
+  let num = 0, den = 0; for (const x of pts) { num += (x.t - mt) * (x.hr - mh); den += (x.t - mt) ** 2; }
+  return den ? num / den * 60000 : 0;
+}
+
+// ---------- Bluetooth ----------
+let device = null, manualDisconnect = false, demoTimer = null;
+function setStatus(text, cls = '') { $('statusText').textContent = text; $('status').className = cls; }
+async function connect() {
+  if (device?.gatt?.connected) { manualDisconnect = true; device.gatt.disconnect(); return; }
+  if (!navigator.bluetooth) { $('btNotice').style.display = 'block'; return; }
+  stopDemo();
+  unlockAudio();
+  try {
+    device = await navigator.bluetooth.requestDevice({ filters: [{ services: ['heart_rate'] }], optionalServices: ['battery_service'] });
+    device.addEventListener('gattserverdisconnected', onDisconnected);
+    manualDisconnect = false;
+    await connectGatt();
+  } catch (e) {
+    if (e.name !== 'NotFoundError') setStatus('Error: ' + e.message, 'warn');
+  }
+}
+async function connectGatt() {
+  setStatus('Connecting to ' + (device.name || 'device') + '…', 'warn');
+  const server = await device.gatt.connect();
+  const svc = await server.getPrimaryService('heart_rate');
+  const ch = await svc.getCharacteristic('heart_rate_measurement');
+  ch.addEventListener('characteristicvaluechanged', e => {
+    const dv = e.target.value, flags = dv.getUint8(0);
+    onHR(flags & 1 ? dv.getUint16(1, true) : dv.getUint8(1));
+  });
+  await ch.startNotifications();
+  setStatus(device.name || 'HR monitor', 'on');
+  $('connectBtn').textContent = 'Disconnect';
+  try {
+    const bs = await server.getPrimaryService('battery_service');
+    const bc = await bs.getCharacteristic('battery_level');
+    const v = await bc.readValue(); $('battery').textContent = '🔋 ' + v.getUint8(0) + '%';
+  } catch { $('battery').textContent = ''; }
+}
+async function onDisconnected() {
+  $('connectBtn').textContent = 'Connect HR monitor';
+  if (manualDisconnect) { setStatus('Disconnected'); return; }
+  setStatus('Signal lost. Reconnecting…', 'warn');
+  speak('Heart rate monitor disconnected');
+  for (let i = 0; i < 20 && !manualDisconnect; i++) {
+    await new Promise(r => setTimeout(r, Math.min(1000 * 2 ** i, 8000)));
+    try { await connectGatt(); speak('Reconnected'); return; } catch {}
+  }
+  setStatus('Disconnected', 'warn');
+}
+
+// Demo: simulated HR wandering through zones
+function toggleDemo() {
+  if (demoTimer) { stopDemo(); return; }
+  unlockAudio();
+  demo.hr = demo.eff = (profile().rest || 68) + 6; demo.blk = -2; demo.err = 0; demo.t = 0;
+  demoTimer = setInterval(() => onHR(demoStep()), 1000);
+  setStatus('Demo mode (simulated)', 'on'); $('demoBtn').textContent = 'Stop demo';
+}
+// Simulated athlete. Effort -> HR passes through two lags (S-shaped rise ~1 min to settle), HR drifts up slowly
+// and has beat noise. Each block starts clean, too hard (overshoot) or too soft (stays below); mid-block lapses
+// happen now and then. The athlete corrects only after noticing they're off target for 8-20 s.
+const demo = { hr: 75, eff: 75, err: 0, blk: -2, t: 0, offFor: 0, react: 12 };
+const randn = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+const rnd = (a, b) => a + Math.random() * (b - a);
+function demoEpisode(kind) {
+  demo.err = kind === 'over' ? rnd(9, 16) : kind === 'under' ? -rnd(8, 14) : randn() * 2;
+  demo.react = rnd(8, 20); demo.offFor = 0;
+}
+function demoStep() {
+  const p = profile(), b = zoneBounds(p), rest = p.rest || 68;
+  let goal;
+  // rowing whenever a session runs; with no session, row anyway on the demo's own clock
+  const rowing = session.running || !session.active, t = session.running ? session.elapsed : demo.t++;
+  if (rowing) {
+    const pl = plan(), pos = pl.segs.length ? planPos(pl, t) : null;
+    const z = pos?.seg ? segTarget(pos.seg, p).z : pos ? [1, 1] : [2, 2];
+    const [lo, hi] = pos?.seg ? (t => [t.lo, t.hi])(segTarget(pos.seg, p)) : targetBpm(z, b);
+    const blk = pos ? pos.i : -1;
+    if (blk !== demo.blk) {                       // new block: clean / overshoot / too soft
+      demo.blk = blk; const r = Math.random();
+      demoEpisode(r < 0.35 ? 'over' : r < 0.6 ? 'under' : 'clean');
+    } else if (Math.random() < 1 / 150) {         // mid-block lapse or surge, ~every 2.5 min
+      demoEpisode(Math.random() < 0.5 ? 'over' : 'under');
+    }
+    const off = curHR != null && (curHR > hi || curHR < lo);
+    demo.offFor = off ? demo.offFor + 1 : 0;
+    demo.err = demo.err * (demo.offFor > demo.react ? 0.93 : 0.997) + randn() * 0.3;
+    goal = (lo + hi) / 2 + demo.err + t / 60 * 0.2;   // cardiac drift ~ +0.2 bpm/min
+  } else goal = rest + 18;                              // paused: recovering
+  demo.eff += (goal - demo.eff) / 12;                   // effort ramps
+  demo.hr += (demo.eff - demo.hr) / (demo.eff > demo.hr ? 25 : 35);   // heart follows with lag
+  return Math.round(demo.hr + randn() * 1.1);
+}
+function stopDemo() {
+  if (!demoTimer) return; clearInterval(demoTimer); demoTimer = null;
+  $('demoBtn').textContent = 'Demo'; setStatus('Not connected');
+}
+
+// ---------- audio & voice ----------
+let actx = null;
+function unlockAudio() { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); }
+function tone(freq, start, dur, vol = 1) {
+  if (!actx) return;
+  const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + start;
+  o.type = 'sine'; o.frequency.value = freq;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(state.settings.vol * vol, t + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur + 0.05);
+}
+function beepUp() { tone(660, 0, .18); tone(880, .2, .18); tone(1100, .4, .3); }
+function beepDown() { tone(880, 0, .18); tone(660, .2, .18); tone(440, .4, .3); }
+function tick() { tone(1500, 0, .06, .5); }
+function speak(text) {
+  if (!state.settings.voice || !window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text); u.volume = state.settings.vol; u.rate = 1.05;
+  speechSynthesis.speak(u);
+}
+
+// ---------- cue logic (1 Hz) ----------
+let announcedZone = null, candZone = null, candSince = 0, lastApproachAt = 0, lastPeriodic = 0;
+function cueTick() {
+  if (!hasSignal()) return;
+  const p = profile(), b = zoneBounds(p), z = zoneOf(curHR, b), now = Date.now();
+  if (announcedZone === null) { announcedZone = z; candZone = z; return; }
+  if (z !== candZone) { candZone = z; candSince = now; }
+  if (z !== announcedZone && now - candSince >= state.settings.hold * 1000) {
+    const up = z > announcedZone; announcedZone = z;
+    if (now - blockChangedAt < 8000) return;
+    if (state.settings.beep) up ? beepUp() : beepDown();
+    setTimeout(() => speak(z === 0 ? 'Below zone 1' : `Zone ${z}, ${p.zones[z - 1].name}`), state.settings.beep ? 700 : 0);
+    $('hero').classList.remove('flash'); void $('hero').offsetWidth; $('hero').classList.add('flash');
+  }
+  // approach alert: predicted to cross into next zone within ~15 s
+  const eta = etaInfo(curHR, b, z);
+  if (state.settings.approach && eta && eta.secs <= 15 && now - lastApproachAt > 30000) { lastApproachAt = now; tick(); }
+  // periodic voice update during session
+  const per = +state.settings.periodic;
+  if (per && session.running && session.elapsed - lastPeriodic >= per) {
+    lastPeriodic = session.elapsed;
+    speak(`${Math.floor(session.elapsed / 60)} minutes. Heart rate ${curHR}, ${z === 0 ? 'below zone 1' : 'zone ' + z}`);
+  }
+}
+function etaInfo(hr, b, z) {
+  const tr = trendPerMin();
+  if (Math.abs(tr) < 2) return null;
+  if (tr > 0 && z < 5) { const secs = (b[z] - hr) / tr * 60; if (secs > 0 && secs < 120) return { secs, dir: 'up', zone: z + 1 }; }
+  if (tr < 0 && z > 0) { const secs = (hr - (b[z - 1] - 1)) / -tr * 60; if (secs > 0 && secs < 120) return { secs, dir: 'down', zone: z - 1 }; }
+  return null;
+}
+
+// ---------- session ----------
+const session = { running: false, active: false, start: null, elapsed: 0, hr: [], ts: [], blk: [], zoneSecs: [0, 0, 0, 0, 0, 0], kcal: 0 };
+function startSession() {
+  if (session.active && !session.running) ensureDirPermission();
+  unlockAudio(); demo.blk = -2;
+  if (session.active && !session.running) { session.running = true; updateButtons(); requestWake(); return; }
+  Object.assign(session, { running: true, active: true, start: Date.now(), elapsed: 0, hr: [], ts: [], blk: [], zoneSecs: [0, 0, 0, 0, 0, 0], kcal: 0 });
+  ensureDirPermission();   // ask now, while we have a click, so saving at the end works
+  lastPeriodic = 0; lastBlockIdx = -1; blockChangedAt = 0; updateButtons(); requestWake();
+  if (plan().segs.length) planTick(); else speak('Session started');
+}
+function pauseSession() { session.running = false; updateButtons(); }
+function finishSession() {
+  if (!session.active) return;
+  session.running = false; session.active = false; updateButtons(); releaseWake();
+  if (session.elapsed >= 30) {
+    const p = profile(), vals = session.hr.filter(v => v);
+    const rec = { id: crypto.randomUUID(), start: session.start, end: Date.now(), duration: session.elapsed, profile: p.name, profileId: p.id,
+      plan: plan().segs.length ? plan().name : null,
+      bounds: zoneBounds(p), zoneNames: p.zones.map(z => z.name), hr: session.hr, zoneSecs: session.zoneSecs,
+      avg: vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null,
+      max: vals.length ? Math.max(...vals) : null, kcal: Math.round(session.kcal), band: compressBand(session.blk) };
+    const all = loadSessions(); all.unshift(rec);
+    try { localStorage.setItem(LS_SESS, JSON.stringify(all)); } catch { alert('Storage full. Delete some old sessions in History.'); }
+    saveSessionCsv(rec, p, { ts: session.ts, blk: session.blk });
+    speak(`Session finished. ${Math.round(session.elapsed / 60)} minutes, average ${rec.avg ?? 'unknown'}`);
+  }
+  render();
+}
+// per-second targets -> [{ s, e, lo, hi, label }] runs (for the history graph)
+function compressBand(blk) {
+  const out = [];
+  blk.forEach((k, i) => {
+    if (!k || k.lo == null) return;
+    const last = out[out.length - 1];
+    if (last && last.e === i && last.lo === k.lo && last.hi === k.hi && last.label === k.label) last.e = i + 1;
+    else out.push({ s: i, e: i + 1, lo: k.lo, hi: k.hi, label: k.label });
+  });
+  return out.length ? out : null;
+}
+function kcalPerMin(hr, p) {  // Keytel et al. 2005
+  const k = p.sex === 'f' ? (-20.4022 + 0.4472 * hr - 0.1263 * p.weight + 0.074 * ageOf(p))
+                          : (-55.0969 + 0.6309 * hr + 0.1988 * p.weight + 0.2017 * ageOf(p));
+  return Math.max(0, k / 4.184);
+}
+function sessionTick() {
+  const v = hasSignal() ? curHR : null;
+  recent.push(v); if (recent.length > 600) recent.shift();
+  if (!session.running) return;
+  session.elapsed++; session.hr.push(v); session.ts.push(Date.now());
+  const pl = plan(), pos = pl.segs.length ? planPos(pl, session.elapsed - 1) : null;
+  if (pos?.seg) { const { lo, hi } = segTarget(pos.seg, profile()); session.blk.push({ label: pos.seg.label, lo, hi }); }
+  else session.blk.push(pos ? { label: 'after plan' } : null);
+  if (v) { const p = profile(); session.zoneSecs[zoneOf(v, zoneBounds(p))]++; session.kcal += kcalPerMin(v, p) / 60; }
+}
+function updateButtons() {
+  $('startBtn').disabled = session.running;
+  $('startBtn').textContent = session.active && !session.running ? '▶ Resume' : '▶ Start session';
+  $('pauseBtn').disabled = !session.running;
+  $('stopBtn').disabled = !session.active;
+  $('planSel').disabled = $('warmSel').disabled = $('planEditBtn').disabled = session.active;
+}
+let wakeLock = null;
+async function requestWake() { try { wakeLock = await navigator.wakeLock?.request('screen'); } catch {} }
+function releaseWake() { wakeLock?.release(); wakeLock = null; }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && session.running) requestWake(); });
+
+// ---------- rendering ----------
+function render() {
+  const p = profile(), b = zoneBounds(p), sig = hasSignal();
+  const z = sig ? zoneOf(curHR, b) : null;
+  document.documentElement.style.setProperty('--zc', z == null ? '#30363d' : ZONE_COLORS[z]);
+  $('hr').textContent = sig ? curHR : '--';
+  $('hr').classList.toggle('stale', !sig);
+  if (z == null) {
+    $('limits').innerHTML = `<small>${curHR == null ? 'Waiting for heart rate' : 'No signal'}</small>`; $('clueUp').textContent = $('clueDown').textContent = '';
+    $('clueUp').style.display = $('clueDown').style.display = 'none'; $('trend').textContent = ''; $('eta').textContent = '';
+  } else {
+    $('limits').innerHTML = z === 0 ? `&lt;Z1 · &lt; ${b[0]} <small>bpm</small>` : `Z${z} · ${b[z - 1]}–${z === 5 ? b[5] + '+' : b[z] - 1} <small>bpm</small>`;
+    const up = $('clueUp'), dn = $('clueDown');
+    if (z < 5) { const d = b[z] - curHR; up.style.display = ''; up.textContent = `▲ Z${z + 1} at ${b[z]} (+${d})`; up.classList.toggle('near', d <= 3); }
+    else up.style.display = 'none';
+    if (z > 0) { const d = curHR - b[z - 1] + 1; dn.style.display = ''; dn.textContent = `▼ ${z === 1 ? 'below Z1' : 'Z' + (z - 1)} at ${b[z - 1] - 1} (−${d})`; dn.classList.toggle('near', d <= 3); }
+    else dn.style.display = 'none';
+    const tr = trendPerMin();
+    $('trend').textContent = tr > 3 ? '↑' : tr < -3 ? '↓' : '→';
+    const eta = etaInfo(curHR, b, z);
+    $('eta').textContent = eta ? `${eta.dir === 'up' ? 'Reaching' : 'Dropping to'} ${eta.zone === 0 ? 'below Z1' : 'Z' + eta.zone} in ~${Math.round(eta.secs)} s` : '';
+  }
+  const tz = renderPlan(b);
+  // ladder
+  const lad = $('ladder'); lad.innerHTML = '';
+  for (let i = 1; i <= 5; i++) {
+    const d = document.createElement('div'); d.className = 'rung' + (z === i ? ' active' : '') + (tz && i >= tz[0] && i <= tz[1] ? ' target' : '');
+    d.style.background = ZONE_COLORS[i];
+    d.innerHTML = `Z${i}<span>${b[i - 1]}–${i === 5 ? b[5] : b[i] - 1}</span>`;
+    lad.appendChild(d);
+  }
+  $('elapsed').textContent = fmtTime(session.elapsed) + (plan().segs.length ? ' / ' + fmtTime(planTotal(plan())) : '');
+  $('elapsed').classList.toggle('paused', !session.running);
+  renderStats(p);
+  const started = session.active || session.elapsed > 0, pl = plan();
+  if (pl.segs.length) drawChart($('chart'), started ? session.hr : [], b,
+    { band: planBand(pl, p), total: planTotal(pl), now: session.active ? session.elapsed : null });
+  else drawChart($('chart'), started ? session.hr : recent, b, { idle: !started });
+}
+function renderStats(p) {
+  const vals = session.hr.filter(v => v), tot = session.zoneSecs.reduce((a, b) => a + b, 0) || 1;
+  let h = `<div><div class="k">Avg HR</div><div class="v">${vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : '–'}</div></div>
+    <div><div class="k">Max HR</div><div class="v">${vals.length ? Math.max(...vals) : '–'}</div></div>
+    <div><div class="k">kcal</div><div class="v">${Math.round(session.kcal) || '–'}</div></div>`;
+  for (let i = 5; i >= 0; i--) {
+    const s = session.zoneSecs[i]; if (i === 0 && !s) continue;
+    h += `<div class="tiz"><span>${i ? 'Z' + i : '<Z1'}</span><div class="bar"><i style="width:${s / tot * 100}%;background:${ZONE_COLORS[i]}"></i></div><span>${fmtTime(s)}</span></div>`;
+  }
+  $('stats').innerHTML = h;
+}
+// opts: { idle, band: [{ s, e, lo, hi, label }], total, now }
+function drawChart(cv, data, b, opts = {}) {
+  const { idle = false, band = null, total = 0, now = null } = opts;
+  const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (!W || !H) return;
+  if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  const L = 34, R = 6, T = band ? 16 : 6, B = 18, pw = W - L - R, ph = H - T - B;
+  const vals = data.filter(v => v), bv = band ? band.flatMap(x => [x.lo, x.hi]) : [];
+  const lo = Math.min(b[0] - 15, ...vals, ...bv) - 2, hi = Math.max(b[5] + 3, ...vals, ...bv) + 2;
+  const y = v => T + ph - (v - lo) / (hi - lo) * ph;
+  c.font = '10px sans-serif';
+  // zone background
+  for (let i = 0; i <= 5; i++) {
+    const top = i === 5 ? hi : b[i], bot = i === 0 ? lo : b[i - 1];
+    c.fillStyle = ZONE_COLORS[i] + (band ? '1c' : '30'); c.fillRect(L, y(top), pw, y(bot) - y(top));
+    if (i > 0) { c.fillStyle = '#8b949e'; c.textAlign = 'right'; c.fillText(b[i - 1], L - 4, y(b[i - 1]) + 3); }
+  }
+  const n = Math.max(data.length, total, idle ? 600 : 300), off = idle ? n - data.length : 0;
+  const x = i => L + (i + off) / (n - 1) * pw;
+  // target band: where HR should stay
+  const tgtAt = [];
+  if (band) {
+    for (const seg of band) {
+      const x0 = x(seg.s), x1 = x(Math.min(seg.e, n - 1));
+      c.fillStyle = 'rgba(255,255,255,.16)'; c.fillRect(x0, y(seg.hi), x1 - x0, y(seg.lo) - y(seg.hi));
+      c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1.5; c.setLineDash([5, 4]);
+      c.beginPath(); c.moveTo(x0, y(seg.hi)); c.lineTo(x1, y(seg.hi)); c.moveTo(x0, y(seg.lo)); c.lineTo(x1, y(seg.lo)); c.stroke();
+      c.setLineDash([]);
+      if (seg.s > 0) { c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x0, T); c.lineTo(x0, T + ph); c.stroke(); }
+      if (seg.label && x1 - x0 > 36) {
+        c.fillStyle = '#c9d1d9'; c.textAlign = 'left';
+        let t = seg.label; while (t.length > 1 && c.measureText(t).width > x1 - x0 - 6) t = t.slice(0, -1);
+        c.fillText(t === seg.label ? t : t.slice(0, -1) + '…', x0 + 3, T - 5);
+      }
+      for (let i = seg.s; i < seg.e; i++) tgtAt[i] = seg;
+    }
+  }
+  // HR line, coloured by on / above / below target
+  c.lineWidth = 2.2; c.lineJoin = c.lineCap = 'round';
+  const col = (v, i) => { const t = tgtAt[i]; return !t ? '#e6edf3' : v > t.hi ? '#fb923c' : v < t.lo ? '#60a5fa' : '#ffffff'; };
+  for (let i = 1; i < data.length; i++) {
+    const a = data[i - 1], v = data[i]; if (!a || !v) continue;
+    c.strokeStyle = col(v, i); c.beginPath(); c.moveTo(x(i - 1), y(a)); c.lineTo(x(i), y(v)); c.stroke();
+  }
+  // now marker
+  if (now != null && now < n) { c.strokeStyle = '#fff'; c.lineWidth = 1; c.beginPath(); c.moveTo(x(now), T); c.lineTo(x(now), T + ph); c.stroke(); }
+  // time axis
+  c.fillStyle = '#8b949e'; c.textAlign = 'center';
+  const step = n > 3600 ? 900 : n > 1200 ? 300 : n > 400 ? 120 : 60;
+  for (let s = step; s < n; s += step) c.fillText(idle ? '-' + fmtTime(n - s) : fmtTime(s), L + s / (n - 1) * pw, H - 4);
+  if (idle) { c.textAlign = 'left'; c.fillText('last 10 min (start a session to record)', L + 6, T + 12); }
+  else if (band && !data.length) { c.textAlign = 'left'; c.fillStyle = '#c9d1d9'; c.fillText('plan preview: keep HR inside the dashed band', L + 6, T + ph - 6); }
+}
+function planBand(pl, p) {
+  let t = 0;
+  return pl.segs.map(sg => { const tg = segTarget(sg, p), r = { s: t, e: t + sg.dur, lo: tg.lo, hi: tg.hi, label: sg.label }; t += sg.dur; return r; });
+}
+
+// ---------- profile dialog ----------
+let draft = null;
+function fillProfileSel() {
+  $('profileSel').innerHTML = state.profiles.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
+  $('profileSel').value = state.activeId;
+}
+function escapeHtml(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
+function openProfile(p) {
+  draft = JSON.parse(JSON.stringify(p));
+  $('pName').value = draft.name; $('pDob').value = draft.dob || ''; $('pDob').max = new Date().toISOString().slice(0, 10); $('pSex').value = draft.sex; $('pWeight').value = draft.weight;
+  $('pMaxAuto').checked = draft.maxAuto; $('pMax').value = maxHR(draft); $('pRest').value = draft.rest ?? ''; $('pLt2').value = draft.lt2 ?? '';
+  $('pMethod').value = draft.method;
+  $('pDelete').disabled = state.profiles.length < 2 || !state.profiles.some(x => x.id === draft.id);
+  renderZoneRows(); $('profileDlg').showModal(); updateZoneRanges();
+}
+function readDraft() {
+  draft.name = $('pName').value.trim() || 'Profile'; draft.dob = $('pDob').value || null;
+  $('pAgeOut').textContent = draft.dob ? `age ${ageOf(draft)}` : `required (age ${ageOf(draft)} used until set)`; draft.sex = $('pSex').value;
+  draft.weight = +$('pWeight').value || 75; draft.maxAuto = $('pMaxAuto').checked;
+  draft.max = +$('pMax').value || 220 - ageOf(draft); draft.rest = +$('pRest').value || null; draft.lt2 = +$('pLt2').value || null; draft.method = $('pMethod').value;
+  if (draft.maxAuto) $('pMax').value = 220 - ageOf(draft);
+  $('pMax').disabled = draft.maxAuto;
+  document.querySelectorAll('#zoneRows tr').forEach((tr, i) => {
+    draft.zones[i].name = tr.querySelector('.zn').value; draft.zones[i].from = +tr.querySelector('.zf').value;
+  });
+}
+function renderZoneRows() {
+  $('pMax').disabled = draft.maxAuto;
+  const b = zoneBounds(draft);
+  $('zoneRows').innerHTML = draft.zones.map((z, i) => `<tr><td><span class="sw" style="background:${ZONE_COLORS[i + 1]}"></span>Z${i + 1}</td>
+    <td><input class="zn" type="text" value="${escapeHtml(z.name)}" style="width:140px"></td>
+    <td><input class="zf" type="number" min="30" max="120" value="${z.from}"></td>
+    <td class="zr">${b[i]} – ${i === 4 ? b[5] : b[i + 1] - 1} bpm</td></tr>`).join('');
+}
+function updateZoneRanges() {
+  readDraft(); const b = zoneBounds(draft);
+  document.querySelectorAll('#zoneRows .zr').forEach((td, i) => td.textContent = `${b[i]} – ${i === 4 ? b[5] : b[i + 1] - 1} bpm`);
+  if (draft.method === 'hrr' && !draft.rest) document.querySelectorAll('#zoneRows .zr')[0].textContent += ' (enter resting HR!)';
+  if (draft.method === 'lt2' && !draft.lt2) document.querySelectorAll('#zoneRows .zr')[0].textContent += ' (enter LT2 HR!)';
+}
+$('profileDlg').addEventListener('input', updateZoneRanges);
+$('profileDlg').addEventListener('change', updateZoneRanges);
+$('pSave').onclick = () => {
+  readDraft();
+  if (!draft.dob || ageOf(draft) < 5 || ageOf(draft) > 110) { alert('Please enter a valid date of birth.'); $('pDob').focus(); return; }
+  if (draft.method === 'lt2' && !draft.lt2) { alert('Enter your LT2 heart rate to use the LT2 method.'); $('pLt2').focus(); return; }
+  if (draft.method === 'hrr' && !draft.rest) { alert('Enter your resting heart rate to use the HR-reserve method.'); $('pRest').focus(); return; }
+  const f = draft.zones.map(z => z.from);
+  if (f.some((v, i) => i && v <= f[i - 1])) { alert('Zone "From %" values must increase from Z1 to Z5.'); return; }
+  const i = state.profiles.findIndex(p => p.id === draft.id);
+  if (i >= 0) state.profiles[i] = draft; else state.profiles.push(draft);
+  state.activeId = draft.id; saveState(); persistProfilesOnSave(); fillProfileSel(); announcedZone = null; $('profileDlg').close(); render();
+};
+// switching to/from LT2 loads that method's default percentages
+const METHOD_PCTS = { max: [50, 60, 70, 80, 90], hrr: [50, 60, 70, 80, 90], lt2: [65, 75, 86, 96, 102] };
+const METHOD_NAMES = { max: DEFAULT_ZONES.map(z => z.name), hrr: DEFAULT_ZONES.map(z => z.name), lt2: ['Recovery', 'Easy', 'Tempo', 'Threshold', 'Max'] };
+$('pMethod').addEventListener('change', e => {
+  const m = e.target.value, prev = draft.method;
+  if ((m === 'lt2') === (prev === 'lt2')) return;
+  document.querySelectorAll('#zoneRows .zf').forEach((inp, i) => inp.value = METHOD_PCTS[m][i]);
+  document.querySelectorAll('#zoneRows .zn').forEach((inp, i) => inp.value = METHOD_NAMES[m][i]);
+});
+$('pCancel').onclick = () => $('profileDlg').close();
+$('pNew').onclick = () => { $('profileDlg').close(); openProfile(defaultProfile('New profile')); };
+$('pDelete').onclick = () => {
+  if (!confirm(`Delete profile "${draft.name}"?`)) return;
+  state.profiles = state.profiles.filter(p => p.id !== draft.id); state.activeId = state.profiles[0].id;
+  saveState(); saveProfilesToDisk(); fillProfileSel(); $('profileDlg').close(); render();
+};
+$('editProfileBtn').onclick = () => openProfile(profile());
+$('profileSel').onchange = e => { state.activeId = e.target.value; saveState(); saveProfilesToDisk(); announcedZone = null; render(); };
+
+// ---------- settings dialog ----------
+$('settingsBtn').onclick = () => {
+  const s = state.settings;
+  $('sBeep').checked = s.beep; $('sVoice').checked = s.voice; $('sApproach').checked = s.approach;
+  $('sHold').value = s.hold; $('sPeriodic').value = s.periodic; $('sVol').value = s.vol;
+  $('settingsDlg').showModal();
+};
+$('settingsDlg').addEventListener('input', () => {
+  Object.assign(state.settings, { beep: $('sBeep').checked, voice: $('sVoice').checked, approach: $('sApproach').checked,
+    hold: Math.max(0, +$('sHold').value || 0), periodic: +$('sPeriodic').value, vol: +$('sVol').value });
+  saveState();
+});
+$('sTest').onclick = () => { unlockAudio(); beepUp(); setTimeout(() => speak('Zone 3, ' + profile().zones[2].name), 700); };
+$('sClose').onclick = () => $('settingsDlg').close();
+
+// ---------- history dialog ----------
+function loadSessions() { try { return JSON.parse(localStorage.getItem(LS_SESS)) || []; } catch { return []; } }
+let selSess = null;
+function renderHistory() {
+  const all = loadSessions();
+  $('histList').innerHTML = all.length ? all.map(s => `<div class="hrow ${s.id === selSess ? 'sel' : ''}" data-id="${s.id}">
+    <span>${new Date(s.start).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} · ${escapeHtml(s.profile)}${s.plan ? ' · ' + escapeHtml(s.plan) : ''}</span>
+    <span>${fmtTime(s.duration)}</span><span>avg ${s.avg ?? '–'}</span><span>max ${s.max ?? '–'}</span><span>${s.kcal} kcal</span></div>`).join('')
+    : '<p style="color:var(--muted)">No sessions yet. Start one from the main screen; sessions shorter than 30 s are not saved.</p>';
+  $('histList').querySelectorAll('.hrow').forEach(r => r.onclick = () => { selSess = r.dataset.id; renderHistory(); });
+  const s = all.find(x => x.id === selSess);
+  $('hDelete').disabled = $('hExport').disabled = !s;
+  if (!s) { $('histDetail').innerHTML = ''; return; }
+  const tot = s.zoneSecs.reduce((a, b) => a + b, 0) || 1;
+  $('histDetail').innerHTML = `<canvas id="hChart"></canvas><div style="display:flex;gap:16px;margin-top:8px;flex-wrap:wrap">` +
+    s.zoneSecs.map((v, i) => v || i ? `<span><span class="sw" style="background:${ZONE_COLORS[i]}"></span>${i ? 'Z' + i + ' ' + escapeHtml(s.zoneNames[i - 1]) : '<Z1'}: ${fmtTime(v)} (${Math.round(v / tot * 100)}%)</span>` : '').join('') + '</div>';
+  requestAnimationFrame(() => drawChart($('hChart'), s.hr, s.bounds, s.band ? { band: s.band } : {}));
+}
+$('histBtn').onclick = () => { renderHistory(); $('histDlg').showModal(); };
+$('hClose').onclick = () => $('histDlg').close();
+$('hDelete').onclick = () => {
+  if (!confirm('Delete this session?')) return;
+  localStorage.setItem(LS_SESS, JSON.stringify(loadSessions().filter(s => s.id !== selSess))); selSess = null; renderHistory();
+};
+$('hExport').onclick = () => {
+  const s = loadSessions().find(x => x.id === selSess); if (!s) return;
+  const t0 = new Date(s.start);
+  const rows = ['time,elapsed_s,hr,zone', ...s.hr.map((v, i) => `${new Date(+t0 + i * 1000).toISOString()},${i + 1},${v ?? ''},${v ? zoneOf(v, s.bounds) : ''}`)];
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' }));
+  a.download = `hr-session-${t0.toISOString().slice(0, 16).replace(/[:T]/g, '-')}.csv`; a.click();
+};
+
+// ---------- CSV files in a local folder (File System Access API) ----------
+let dirHandle = null;
+function kv(mode, fn) {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('rowhr', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onerror = () => rej(r.error);
+    r.onsuccess = () => { const tx = r.result.transaction('kv', mode), q = fn(tx.objectStore('kv'));
+      tx.oncomplete = () => res(q.result); tx.onerror = () => rej(tx.error); };
+  });
+}
+function toast(msg, err = false) {
+  const t = $('toast'); t.textContent = msg; t.className = 'show' + (err ? ' err' : '');
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.className = '', 5000);
+}
+function updateDirBtn() { $('dirBtn').textContent = dirHandle ? '📁 ' + dirHandle.name : '📁 Data folder'; }
+async function pickDir(opts = {}) {
+  if (!window.showDirectoryPicker) { toast('This browser can’t write to folders. Sessions will be downloaded as CSV instead.', true); return; }
+  try {
+    dirHandle = await showDirectoryPicker({ id: 'rowhr', mode: 'readwrite' });
+    await kv('readwrite', st => st.put(dirHandle, 'dir'));
+    if (opts.keepLocalProfiles) { await saveProfilesToDisk(); await syncFromDisk({ profiles: false }); }
+    else if (opts.keepLocalPlans) { await savePlansToDisk(); await syncFromDisk({ plans: false }); }
+    else await syncFromDisk();
+  } catch (e) { if (e.name !== 'AbortError') toast('Folder error: ' + e.message, true); }
+  updateDirBtn(); renderDirDlg();
+}
+async function ensureDirPermission() {   // must be called from a click
+  if (!dirHandle) return false;
+  try {
+    if (await dirHandle.queryPermission({ mode: 'readwrite' }) === 'granted') return true;
+    return await dirHandle.requestPermission({ mode: 'readwrite' }) === 'granted';
+  } catch { return false; }
+}
+const csvq = v => v == null ? '' : /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
+const csvRow = a => a.map(csvq).join(',');
+const isoLocal = ms => { const d = new Date(ms), o = -d.getTimezoneOffset(), pad = n => String(Math.abs(n)).padStart(2, '0');
+  return new Date(ms + o * 60000).toISOString().slice(0, 19) + (o >= 0 ? '+' : '-') + pad(Math.trunc(o / 60)) + ':' + pad(o % 60); };
+const safeName = n => n.trim().replace(/[^\p{L}\p{N}_-]+/gu, '_').replace(/^_+|_+$/g, '') || 'profile';
+async function saveSessionCsv(rec, p, extra) {
+  const stamp = isoLocal(rec.start).slice(0, 19).replace('T', '_').replace(/:/g, '-');
+  const folder = safeName(p.name), fname = `${stamp}.csv`, age = ageOf(p, new Date(rec.start));
+  const lines = [csvRow(['timestamp', 'elapsed_s', 'session_id', 'profile_id', 'profile_name', 'age', 'max_hr_setting', 'zone_method', 'lt2_hr', 'plan', 'block',
+    'target_lo', 'target_hi', 'hr', 'zone'])];
+  rec.hr.forEach((v, i) => {
+    const bk = extra.blk[i];
+    lines.push(csvRow([isoLocal(extra.ts[i]), i + 1, rec.id, rec.profileId, rec.profile, age, maxHR(p), p.method, p.lt2, rec.plan, bk?.label, bk?.lo, bk?.hi,
+      v, v ? zoneOf(v, rec.bounds) : null]));
+  });
+  const detail = lines.join('\n') + '\n';
+  if (dirHandle && await ensureDirPermission()) {
+    try {
+      const sub = await dirHandle.getDirectoryHandle(folder, { create: true });
+      const w = await (await sub.getFileHandle(fname, { create: true })).createWritable();
+      await w.write(detail); await w.close();
+      toast(`Saved: ${dirHandle.name}/${folder}/${fname}`);
+      return;
+    } catch (e) { toast('Could not write to folder (' + e.message + '). Downloading instead.', true); }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([detail], { type: 'text/csv' })); a.download = `${folder}_${fname}`; a.click();
+  if (!dirHandle) toast('Session downloaded. Choose a 📁 Data folder to save sessions automatically.');
+}
+// ---- profiles.json / plans.json in the data folder ----
+async function hasPerm() { try { return !!dirHandle && await dirHandle.queryPermission({ mode: 'readwrite' }) === 'granted'; } catch { return false; } }
+async function readJson(name) {
+  try { return JSON.parse(await (await (await dirHandle.getFileHandle(name)).getFile()).text()); }
+  catch (e) { if (e.name === 'NotFoundError') return null; throw new Error(`${name}: ${e.message}`); }
+}
+async function writeJson(name, obj) {
+  const w = await (await dirHandle.getFileHandle(name, { create: true })).createWritable();
+  await w.write(JSON.stringify(obj, null, 2) + '\n'); await w.close();
+}
+async function saveProfilesToDisk() {
+  if (!await hasPerm()) return;
+  try { await writeJson('profiles.json', { version: 1, activeId: state.activeId, profiles: state.profiles }); return true; }
+  catch (e) { toast('Could not save profiles.json: ' + e.message, true); return false; }
+}
+// Save button: always write profiles.json, asking for permission (or a folder) if needed
+const plansJsonNow = () => plansToJson(PLANS);
+async function savePlansToDisk() {
+  if (!await hasPerm()) return false;
+  try { await writeJson('plans.json', plansJsonNow()); return true; }
+  catch (e) { toast('Could not save plans.json: ' + e.message, true); return false; }
+}
+async function persistPlansOnSave() {
+  if (!dirHandle) {
+    if (!window.showDirectoryPicker) { toast('Plans saved in this browser only (this browser can’t write to folders).', true); return; }
+    if (confirm('Plans saved in this browser.\n\nChoose a data folder so plans are also saved to disk (plans.json)?')) await pickDir({ keepLocalPlans: true });
+    return;
+  }
+  if (!await ensureDirPermission()) { toast('Plans saved in this browser only. No permission to write to the folder.', true); return; }
+  if (await savePlansToDisk()) toast(`Plans saved to ${dirHandle.name}/plans.json`);
+  updateDirBtn();
+}
+async function persistProfilesOnSave() {
+  if (!dirHandle) {
+    if (!window.showDirectoryPicker) { toast('Profile saved in this browser only (this browser can’t write to folders).', true); return; }
+    if (confirm('Profile saved in this browser.\n\nChoose a data folder so profiles are also saved to disk (profiles.json)?')) await pickDir({ keepLocalProfiles: true });
+    return;
+  }
+  if (!await ensureDirPermission()) { toast('Profile saved in this browser only. No permission to write to the folder.', true); return; }
+  if (await saveProfilesToDisk()) toast(`Profiles saved to ${dirHandle.name}/profiles.json`);
+  updateDirBtn();
+}
+// Folder wins: load profiles.json and plans.json if present, otherwise create them from what the app has.
+async function syncFromDisk({ profiles = true, plans: loadPlans = true } = {}) {
+  if (session.active) { toast('Finish the session before reloading from the folder.', true); return; }
+  const msgs = [];
+  try {
+    const pj = profiles ? await readJson('profiles.json') : null;
+    if (!profiles) msgs.push('profiles saved');
+    else if (Array.isArray(pj?.profiles) && pj.profiles.length) {
+      state.profiles = pj.profiles.map(x => ({ ...defaultProfile(x.name || 'Profile'), ...x, zones: (x.zones?.length === 5 ? x.zones : DEFAULT_ZONES).map(z => ({ ...z })) }));
+      if (state.profiles.some(x => x.id === pj.activeId)) state.activeId = pj.activeId;
+      else if (!state.profiles.some(x => x.id === state.activeId)) state.activeId = state.profiles[0].id;
+      saveState(); msgs.push(`${state.profiles.length} profile(s)`);
+    } else { await saveProfilesToDisk(); msgs.push('created profiles.json'); }
+    const lj = loadPlans ? await readJson('plans.json') : null;
+    if (!loadPlans) msgs.push('plans saved');
+    else if (lj) {
+      const { plans, errors } = plansFromJson(lj);
+      PLANS = [FREE_PLAN, ...plans]; localStorage.setItem('rowhr.plans', JSON.stringify(lj)); msgs.push(`${plans.length} plan(s)`);
+      if (errors.length) { alert('plans.json problems (these plans were skipped):\n\n' + errors.join('\n')); }
+    } else { await writeJson('plans.json', plansToJson(PLANS.length > 1 ? PLANS : DEFAULT_PLANS)); msgs.push('created plans.json'); }
+    toast(`Folder “${dirHandle.name}”: ${msgs.join(', ')}`);
+  } catch (e) { toast('Could not read folder: ' + e.message, true); }
+  announcedZone = null; fillProfileSel(); fillPlanSel(); render(); renderDirDlg();
+}
+async function renderDirDlg() {
+  const ok = await hasPerm();
+  $('dirInfo').innerHTML = !dirHandle ? 'No folder chosen yet. Sessions are downloaded as CSV and profiles stay in this browser.'
+    : `Folder: <b>${escapeHtml(dirHandle.name)}</b> ${ok ? '✅ connected' : '⚠️ needs permission. Click Reload.'}`;
+  $('dirReload').disabled = !dirHandle;
+}
+$('dirBtn').onclick = () => { renderDirDlg(); $('dirDlg').showModal(); };
+$('dirChoose').onclick = () => pickDir();
+$('dirReload').onclick = async () => { if (await ensureDirPermission()) await syncFromDisk(); else toast('Permission denied', true); };
+$('dirClose').onclick = () => $('dirDlg').close();
+kv('readonly', st => st.get('dir')).then(async h => {
+  dirHandle = h || null; updateDirBtn();
+  if (await hasPerm()) await syncFromDisk();
+  else if (dirHandle) $('dirBtn').textContent = '📁 ' + dirHandle.name + ' ⚠️';
+}).catch(() => {});
+
+// ---------- plan editor ----------
+// Works on a copy of all plans (rows hold raw input strings); Save validates everything with plansFromJson.
+const ed = { plans: [], cur: 0 };
+const KIND_LABEL = { zones: 'Zones', within: 'Part of zone', pct: '% of basis', bpm: 'Fixed bpm' };
+function segToRow(s) {
+  const t = s.t || { type: 'zones' }, r = t.range || [];
+  return { label: s.label, duration: fmtDur(s.dur), kind: t.type, zlo: s.z[0], zhi: s.z[1],
+    wlo: t.type === 'within' ? r[0] : 25, whi: t.type === 'within' ? r[1] : 75,
+    lo: t.type === 'pct' || t.type === 'bpm' ? r[0] : '', hi: t.type === 'pct' || t.type === 'bpm' ? r[1] : '',
+    spm: s.spm || '', note: s.note || '', warmup: s.warmup === true ? 'yes' : s.warmup === false ? 'no' : 'auto' };
+}
+function rowToJson(r) {
+  const n = v => (v === '' || v == null) ? NaN : Number(v);
+  const dur = /^\s*\d+\s*$/.test(r.duration) ? Number(r.duration) : String(r.duration).trim();
+  const o = { label: r.label.trim(), duration: dur };
+  const zlo = +r.zlo, zhi = +r.zhi;
+  if (r.kind === 'zones' || r.kind === 'within') o.zones = zlo === zhi ? zlo : [zlo, zhi];
+  if (r.kind === 'within') o.within = [n(r.wlo), n(r.whi)];
+  if (r.kind === 'pct') o.pct = [n(r.lo), n(r.hi)];
+  if (r.kind === 'bpm') o.bpm = [n(r.lo), n(r.hi)];
+  if (r.spm.trim()) o.spm = r.spm.trim();
+  if (r.note.trim()) o.note = r.note.trim();
+  if (r.warmup !== 'auto') o.warmup = r.warmup === 'yes';
+  return o;
+}
+const edPlanJson = ep => ({ id: ep.id, name: ep.name.trim(), segments: ep.rows.map(rowToJson) });
+function uniquePlanId(name) {
+  const base = (name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'plan').slice(0, 40);
+  const used = new Set(['free', ...ed.plans.map(p => p.id)]);
+  let id = base, i = 2; while (used.has(id)) id = `${base}-${i++}`;
+  return id;
+}
+function openPlanEditor() {
+  ed.plans = PLANS.filter(p => p.segs.length).sort(byName).map(p => ({ id: p.id, name: p.name, rows: p.segs.map(segToRow) }));
+  const i = ed.plans.findIndex(p => p.id === state.planId);
+  ed.cur = i >= 0 ? i : 0;
+  if (!ed.plans.length) newPlan();
+  peRender(); $('planDlg').showModal();
+}
+function newPlan() {
+  const name = 'New plan';
+  ed.plans.push({ id: uniquePlanId(name), name, rows: [
+    { label: 'Warm-up', duration: '5:00', kind: 'zones', zlo: 1, zhi: 2, wlo: 25, whi: 75, lo: '', hi: '', spm: '18–20', note: '', warmup: 'auto' },
+    { label: 'Steady', duration: '10:00', kind: 'zones', zlo: 2, zhi: 2, wlo: 25, whi: 75, lo: '', hi: '', spm: '20–22', note: '', warmup: 'auto' },
+    { label: 'Cool-down', duration: '3:00', kind: 'zones', zlo: 1, zhi: 2, wlo: 25, whi: 75, lo: '', hi: '', spm: '18', note: '', warmup: 'auto' }] });
+  ed.cur = ed.plans.length - 1;
+}
+function peRender() {
+  const ep = ed.plans[ed.cur];
+  $('peSel').innerHTML = ed.plans.map((p, i) => `<option value="${i}">${escapeHtml(p.name || '(unnamed)')}</option>`).join('');
+  $('peSel').value = ed.cur;
+  $('peName').value = ep ? ep.name : '';
+  $('peDel').disabled = $('peDup').disabled = $('peName').disabled = $('peAdd').disabled = !ep;
+  const basis = basisName(profile());
+  const opt = (v, cur, text = v) => `<option value="${v}"${String(v) === String(cur) ? ' selected' : ''}>${text}</option>`;
+  const zsel = (f, v) => `<select data-f="${f}">${[1, 2, 3, 4, 5].map(n => opt(n, v)).join('')}</select>`;
+  const num = (f, v, w = 54) => `<input data-f="${f}" type="number" value="${escapeHtml(v)}" style="width:${w}px">`;
+  const txt = (f, v, w, ph = '') => `<input data-f="${f}" type="text" value="${escapeHtml(v)}" style="width:${w}px" placeholder="${ph}">`;
+  $('peRows').innerHTML = !ep ? '' : ep.rows.map((r, i) => {
+    let tgt;
+    if (r.kind === 'zones' || r.kind === 'within') tgt = `Z ${zsel('zlo', r.zlo)} to ${zsel('zhi', r.zhi)}` +
+      (r.kind === 'within' ? ` &nbsp;part ${num('wlo', r.wlo, 50)}–${num('whi', r.whi, 50)} %` : '');
+    else if (r.kind === 'pct') tgt = `${num('lo', r.lo)}–${num('hi', r.hi)} % ${basis}`;
+    else tgt = `${num('lo', r.lo, 58)}–${num('hi', r.hi, 58)} bpm`;
+    return `<tr data-i="${i}"><td>${i + 1}</td><td>${txt('label', r.label, 120)}</td><td>${txt('duration', r.duration, 58, 'm:ss')}</td>
+      <td><select data-f="kind">${Object.entries(KIND_LABEL).map(([k, l]) => opt(k, r.kind, k === 'pct' ? '% of ' + basis : l)).join('')}</select></td>
+      <td>${tgt}</td><td class="res"></td><td>${txt('spm', r.spm, 78, '20–22 / 85 rpm')}</td><td>${txt('note', r.note, 190)}</td>
+      <td><select data-f="warmup">${opt('auto', r.warmup)}${opt('yes', r.warmup)}${opt('no', r.warmup)}</select></td>
+      <td class="ra"><button data-a="up" title="Move up">↑</button><button data-a="down" title="Move down">↓</button><button data-a="dup" title="Duplicate">⧉</button><button data-a="del" title="Delete">✕</button></td></tr>`;
+  }).join('');
+  peRefresh();
+}
+// validate rows, show resolved bpm, totals, errors and preview chart (without re-rendering the inputs)
+function peRefresh() {
+  const ep = ed.plans[ed.cur], p = profile(), b = zoneBounds(p);
+  if (!ep) { $('peTotal').textContent = ''; $('peErr').textContent = 'No plans. Click + New.'; return; }
+  const segs = [];
+  document.querySelectorAll('#peRows tr').forEach((tr, i) => {
+    const r = ep.rows[i], { plans, errors } = plansFromJson({ plans: [{ name: 'x', segments: [rowToJson(r)] }] });
+    const sg = plans[0]?.segs[0], cell = tr.querySelector('.res');
+    tr.classList.toggle('bad', !sg);
+    if (sg) { const t = segTarget(sg, p); segs.push(sg);
+      cell.innerHTML = `<span class="zc" style="background:${ZONE_COLORS[t.z[1]]}"></span>${t.lo}–${t.hi}`; cell.title = t.label; }
+    else { cell.textContent = '⚠'; cell.title = errors.join('\n').replace(/^plan 1 “x”, segment 1: /, ''); }
+  });
+  const { errors } = plansFromJson({ plans: [edPlanJson(ep)] });
+  $('peErr').textContent = errors.map(e => e.replace(/^plan 1( “[^”]*”)?(, |: )?/, '')).join('\n') + (ep.rows.length ? '' : 'Add at least one segment.');
+  const total = segs.reduce((a, s) => a + s.dur, 0);
+  $('peTotal').textContent = `Total ${fmtDur(total)} · ${ep.rows.length} segment${ep.rows.length === 1 ? '' : 's'} · profile ${p.name}`;
+  $('peResHead').textContent = `BPM (${p.name})`;
+  requestAnimationFrame(() => drawChart($('peChart'), [], b, { band: planBand({ segs }, p), total }));
+}
+$('peRows').addEventListener('input', e => {
+  const f = e.target.dataset.f, tr = e.target.closest('tr'); if (!f || !tr) return;
+  const r = ed.plans[ed.cur].rows[+tr.dataset.i];
+  if (f === 'kind') {   // seed sensible values for the new target type from the current one
+    const sg = plansFromJson({ plans: [{ name: 'x', segments: [rowToJson(r)] }] }).plans[0]?.segs[0];
+    const t = sg ? segTarget(sg, profile()) : null;
+    r.kind = e.target.value;
+    if (r.kind === 'bpm' && t) { r.lo = t.lo; r.hi = t.hi; }
+    if (r.kind === 'pct') { r.lo = r.lo || 60; r.hi = r.hi || 70; if (+r.lo > 130 || +r.hi > 130) { r.lo = 60; r.hi = 70; } }
+    if (r.kind === 'zones' || r.kind === 'within') { r.zlo = r.zlo || 2; r.zhi = r.zhi || 2; }
+    peRender(); return;
+  }
+  r[f] = e.target.value;
+  if (f === 'zlo' && +r.zhi < +r.zlo) { r.zhi = r.zlo; peRender(); return; }
+  if (f === 'zhi' && +r.zlo > +r.zhi) { r.zlo = r.zhi; peRender(); return; }
+  peRefresh();
+});
+$('peRows').addEventListener('click', e => {
+  const a = e.target.dataset.a, tr = e.target.closest('tr'); if (!a || !tr) return;
+  const rows = ed.plans[ed.cur].rows, i = +tr.dataset.i;
+  if (a === 'up' && i > 0) [rows[i - 1], rows[i]] = [rows[i], rows[i - 1]];
+  if (a === 'down' && i < rows.length - 1) [rows[i + 1], rows[i]] = [rows[i], rows[i + 1]];
+  if (a === 'dup') rows.splice(i + 1, 0, { ...rows[i] });
+  if (a === 'del') rows.splice(i, 1);
+  peRender();
+});
+$('peAdd').onclick = () => {
+  const rows = ed.plans[ed.cur].rows, last = rows[rows.length - 1];
+  rows.push(last ? { ...last, label: 'Block ' + (rows.length + 1), warmup: 'auto' }
+    : { label: 'Block 1', duration: '5:00', kind: 'zones', zlo: 2, zhi: 2, wlo: 25, whi: 75, lo: '', hi: '', spm: '', note: '', warmup: 'auto' });
+  peRender();
+  $('peRows').lastElementChild?.querySelector('input')?.focus();
+};
+$('peSel').onchange = e => { ed.cur = +e.target.value; peRender(); };
+$('peName').oninput = e => { ed.plans[ed.cur].name = e.target.value; $('peSel').options[ed.cur].textContent = e.target.value || '(unnamed)'; peRefresh(); };
+$('peNew').onclick = () => { newPlan(); peRender(); $('peName').select(); };
+$('peDup').onclick = () => {
+  const src = ed.plans[ed.cur], name = src.name + ' (copy)';
+  ed.plans.splice(ed.cur + 1, 0, { id: uniquePlanId(name), name, rows: src.rows.map(r => ({ ...r })) }); ed.cur++; peRender(); $('peName').select();
+};
+$('peDel').onclick = () => {
+  if (!confirm(`Delete plan “${ed.plans[ed.cur].name}”? (Nothing is changed until you click Save.)`)) return;
+  ed.plans.splice(ed.cur, 1); ed.cur = Math.max(0, Math.min(ed.cur, ed.plans.length - 1)); peRender();
+};
+$('peCancel').onclick = () => $('planDlg').close();
+$('peSave').onclick = async () => {
+  const json = { version: 1, plans: ed.plans.map(edPlanJson) }, { plans, errors } = plansFromJson(json);
+  const empty = ed.plans.findIndex(p => !p.rows.length || !p.name.trim());
+  if (errors.length || empty >= 0) {
+    const bad = empty >= 0 ? empty : +((errors[0].match(/^plan (\d+)/) || [0, 1])[1]) - 1;
+    ed.cur = bad; peRender();
+    alert('Fix these before saving:\n\n' + (errors.length ? errors.join('\n') : 'Every plan needs a name and at least one segment.')); return;
+  }
+  PLANS = [FREE_PLAN, ...plans];
+  localStorage.setItem('rowhr.plans', JSON.stringify(json));
+  if (ed.plans[ed.cur]) state.planId = ed.plans[ed.cur].id;
+  saveState(); lastBlockIdx = -1; fillPlanSel(); render();
+  $('planDlg').close();
+  await persistPlansOnSave();
+};
+$('planEditBtn').onclick = () => { if (!session.active) openPlanEditor(); };
+
+// ---------- wiring ----------
+$('connectBtn').onclick = connect;
+$('demoBtn').onclick = toggleDemo;
+$('startBtn').onclick = startSession;
+$('pauseBtn').onclick = pauseSession;
+$('stopBtn').onclick = () => { if (confirm('Finish and save this session?')) finishSession(); };
+$('fsBtn').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+document.addEventListener('keydown', e => {
+  if (document.querySelector('dialog[open]') || e.target.tagName === 'INPUT') return;
+  if (e.code === 'Space') { e.preventDefault(); session.running ? pauseSession() : startSession(); }
+  if (e.key === 'f') $('fsBtn').click();
+});
+window.addEventListener('beforeunload', e => { if (session.active) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('resize', render);
+if (!navigator.bluetooth) $('btNotice').style.display = 'block';
+
+fillProfileSel(); fillPlanSel(); updateButtons(); render();
+setInterval(() => { sessionTick(); planTick(); cueTick(); render(); }, 1000);
+</script>
+</body>
+</html>

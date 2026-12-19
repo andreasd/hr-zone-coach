@@ -1,0 +1,210 @@
+# HR Zone Coach
+
+A heart-rate zone trainer that runs as a single page in the browser, for indoor rowing, cycling, elliptical, treadmill or any other cardio.
+It connects to a Bluetooth HR strap, shows your current HR and zone in large digits, coaches you through workout plans with on-screen and voice cues, and saves every session as a CSV file.
+There's nothing to install, no account and no server. It's one `index.html` file.
+
+**Features**
+
+- Large live HR display with the current zone, the zones above and below, a trend arrow and the time to the next zone
+- Profiles with zones from % of max HR, % of HR reserve (Karvonen) or % of LT2
+- Workout plans with per-block targets (whole zones, part of a zone, % or fixed BPM), a countdown, and what's next
+- **EASE OFF / WORK HARDER** warnings, beeps and voice cues, and a live graph of the whole session showing the target band
+- Built-in plan editor, warm-up length option, and a realistic demo mode with no strap needed
+- Profiles, plans and per-second session logs stored in a local folder you choose
+
+## Running it
+
+1. Open `index.html` in **Chrome** on the Mac. Web Bluetooth doesn't work in Safari or on iPhone/iPad.
+   If Chrome refuses Bluetooth or folder access for a page opened as a file, serve it locally instead:
+   `python3 -m http.server` in this folder, then open <http://localhost:8000>.
+2. **Connect HR monitor** pairs the strap. The strap must not be connected to another app at the same time.
+   **Demo** simulates a realistic workout if you just want to try the app.
+3. Choose a **profile** and a **plan**, then press **▶ Start session**. The Space key pauses or resumes, and **F** toggles fullscreen.
+4. **■ Finish** saves the session.
+
+## Using it for different sports
+
+The app only uses heart rate, so it works for any steady cardio. The only sport-specific field is the optional **cadence** hint in each plan block (`spm` in `plans.json`):
+
+| Sport | Example cadence value | Shown as |
+|---|---|---|
+| Rowing | `"20–22"` | `20–22 spm` (a bare number is shown as strokes per minute) |
+| Cycling | `"85–95 rpm"` | `85–95 rpm` |
+| Elliptical | `"60–70 rpm"` | `60–70 rpm` |
+| Running / treadmill | `"165–175 spm"` or leave it empty | as written |
+
+If the value includes a unit, it's shown and spoken as written. If it doesn't, "spm" is added.
+Coaching notes are free text, so put sport-specific tips there.
+The built-in beginner plans were written for rowing, so their notes mention rowing technique. Duplicate them in the plan editor and adjust the notes for other sports.
+
+## Data folder
+
+Click **📁** and choose a folder. The app keeps everything there:
+
+```
+<data folder>/
+  profiles.json              profiles: written every time you press Save in the profile dialog
+  plans.json                 workout plans: edit by hand, then 📁 → Reload from folder
+  <profile name>/
+    2026-12-19_09-00-00.csv  one file per finished session, one row per second
+```
+
+When you choose a folder or click **Reload**, any existing `profiles.json` and `plans.json` in it replace what the browser has. If a file is missing, the app creates it from what it has.
+
+The data folder holds personal health data. If you keep it inside this repository, `.gitignore` already excludes `data/`.
+
+Session CSV columns: `timestamp, elapsed_s, session_id, profile_id, profile_name, age, max_hr_setting, zone_method, lt2_hr, plan, block, target_lo, target_hi, hr, zone`.
+`timestamp` is local time with the timezone offset. `elapsed_s` counts only seconds when the session wasn't paused.
+
+## Profiles and zones
+
+Each profile has a date of birth (the app calculates the age), sex, weight, an optional resting HR, an optional LT2 HR, and a **zone method**:
+
+| Method | Zones are a % of | Default zone starts (Z1…Z5) |
+|---|---|---|
+| % of max HR | max HR (220 − age, or your own value) | 50 / 60 / 70 / 80 / 90 |
+| % of HR reserve (Karvonen) | resting + %·(max − resting) | 50 / 60 / 70 / 80 / 90 |
+| % of LT2 | your LT2 (threshold) HR | 65 / 75 / 86 / 96 / 102 |
+
+Each zone runs from its own start up to 1 bpm below the next zone's start. Z5 runs up to max HR.
+
+---
+
+## Plan editor
+
+Click **✎ Plans** in the header. You can't open it during a session.
+
+- **Choose a plan** in the dropdown. Rename it in the name field, or use **+ New**, **⧉ Duplicate** and **Delete**.
+- **Segments** are one row each: label, duration (`m:ss` or seconds), target type and target, cadence, note and warm-up flag.
+  Use ↑ ↓ to reorder, ⧉ to duplicate and ✕ to delete. **+ Add segment** copies the last row.
+- **Target types** are the same as in the file format below: *Zones*, *Part of zone* (`within`), *% of max HR / HRR / LT2* (`pct`) and *Fixed bpm*.
+- The **BPM** column and the **preview graph** show the resolved targets for the currently selected profile. Rows with a problem turn red, and the message is shown under the table.
+- Nothing changes until you click **Save all plans**. Save checks every plan, updates the app, and writes `plans.json` to the data folder. It asks for folder permission if needed, or offers to choose a folder if none is set.
+  **Cancel** discards all edits.
+
+You can still edit `plans.json` by hand. Both use the format below.
+
+## Writing plans (`plans.json`)
+
+```json
+{
+  "version": 1,
+  "plans": [
+    {
+      "id": "my-steady-25",
+      "name": "Steady 25",
+      "segments": [
+        { "label": "Warm-up",  "duration": "5:00", "zones": [1, 2], "spm": "80 rpm", "note": "easy spin" },
+        { "label": "Steady",   "duration": "15:00", "zones": 2, "within": [30, 80], "spm": "85–90 rpm" },
+        { "label": "Cool-down", "duration": "5:00", "zones": 1 }
+      ]
+    }
+  ]
+}
+```
+
+### Plan fields
+
+| Field | Required | Meaning |
+|---|---|---|
+| `id` | no | Stable identifier. Defaults to the name. Must be unique. |
+| `name` | yes | What the Plan dropdown shows. |
+| `segments` | yes | Blocks in order. The plan ends when the last block ends, and the session keeps recording until you press Finish. |
+
+### Segment fields
+
+| Field | Required | Meaning |
+|---|---|---|
+| `label` | no | Shown in the plan bar and spoken at the start of the block. |
+| `duration` | yes | `"m:ss"` (e.g. `"4:00"`, `"0:30"`) or a number of seconds (`240`). |
+| **target** | yes | **Exactly one** of `zones`, `pct` or `bpm`. See below. |
+| `within` | no | Only together with `zones`. Narrows the target to part of the zone range. |
+| `spm` | no | Cadence hint, shown and spoken. A bare value such as `"20–22"` is shown as strokes per minute. Include a unit for other sports, e.g. `"85–95 rpm"`. |
+| `note` | no | Short coaching tip, shown in the plan bar. |
+| `warmup` | no | `true` marks the segment as a warm-up and `false` means it's never one. If it's left out, a segment whose label starts with "Warm" counts as a warm-up. See *Warm-up option* below. |
+
+### Setting the target
+
+There are four ways, from broadest to most precise:
+
+**1. Whole zone(s):** `"zones"`
+```json
+{ "label": "Steady", "duration": "6:00", "zones": 2 }
+{ "label": "Warm-up", "duration": "5:00", "zones": [1, 2] }
+```
+The target is the full BPM range of that zone, or of that span of zones, for the selected profile.
+
+**2. Part of a zone:** `"zones"` + `"within": [from, to]`
+`within` gives percentages of the zone range, from 0 = the bottom of the range to 100 = the top.
+```json
+{ "label": "Low Z2",  "duration": "6:00", "zones": 2, "within": [0, 50] }
+{ "label": "High Z2", "duration": "6:00", "zones": 2, "within": [50, 100] }
+{ "label": "Mid Z2",  "duration": "6:00", "zones": 2, "within": [25, 75] }
+{ "label": "Top of Z2 into Z3", "duration": "3:00", "zones": [2, 3], "within": [40, 60] }
+```
+For example, Z2 = 107–124 bpm gives `[0, 50]` → 107–116 and `[50, 100]` → 116–124.
+This is the recommended way to narrow targets, because it follows each profile's zones, whatever its zone method.
+
+**3. Percentage of the profile's basis:** `"pct": [lo, hi]`
+```json
+{ "label": "Threshold band", "duration": "8:00", "pct": [95, 100] }
+```
+The percentages use the same basis as the profile's zone method: max HR, HR reserve or LT2.
+For example, `[95, 100]` means 95–100% of LT2 on an LT2 profile, but 95–100% of max HR on a max-HR profile, which is very hard.
+Use this when you think in % of threshold and every profile using the plan is on the same method.
+
+**4. Fixed heart rate:** `"bpm": [lo, hi]`
+```json
+{ "label": "Easy at 115", "duration": "10:00", "bpm": [112, 118] }
+```
+This is an absolute target and ignores the profile. Use it for plans written for one specific person.
+
+### What the app does with the target
+
+- The plan bar shows the target as e.g. `Z2 · 107–116 bpm`. Percentage targets add the basis (`Z4 · 95–100% LT2`), and BPM targets say `fixed`.
+- The big HR panel shows **✓ ON TARGET**, **▼ EASE OFF** or **▲ WORK HARDER** against the narrowed range, and its border pulses when you're off target.
+- The voice speaks the BPM range when a narrowed block starts ("Low Z2. Zone 2, 107 to 116 beats, 6 minutes").
+  After 15 s off target it nudges "Too high. Ease off" or "Too low. Work harder". It doesn't nudge in the first 20 s of a block, and not more than once every 45 s.
+- The zone ladder outlines the zones the target overlaps, and the plan strip is coloured by the target's top zone.
+- Session CSVs record `target_lo` and `target_hi` for every second, so you can check time on target later.
+
+### Tips
+
+- Keep a narrowed range at least **6–8 bpm** wide. HR changes slowly and moves ±2 bpm between beats, so a tighter band shows WORK HARDER and EASE OFF almost constantly.
+- After a change in effort, HR takes 30–60 s to settle. Very short blocks (under 1 minute) with narrow targets usually can't be hit, so use whole zones for those.
+
+### Warm-up option
+
+The **Warm-up** dropdown next to the plan selector changes every plan's warm-up segments for the next session:
+
+| Option | Effect on a 5:00 warm-up |
+|---|---|
+| Full warm-up | unchanged |
+| Half warm-up | 2:30 (half, rounded to 30 s, never under 30 s) |
+| 2 min warm-up | 2:00 (or the original length if shorter) |
+| No warm-up | segment removed, so the plan starts with the next block |
+
+The dropdown is hidden for plans with no warm-up segment, and it can't be changed during a session.
+Saved sessions record the changed plan name, e.g. `Steady 25 · no warm-up`.
+To keep a segment like "Warm feeling" from counting as a warm-up, add `"warmup": false`. To mark a segment with a different name, such as "Activation", add `"warmup": true`.
+
+### Checking your edits
+
+After editing, open 📁 → **Reload from folder**. If a plan has a problem, an alert names the plan and segment, e.g.
+`plan 2 "Steady 25", segment 3: needs exactly one target: "zones", "pct" or "bpm"`. That plan is skipped, and the other plans still load.
+
+The built-in plans include **"Example · narrowed Z2 targets"**, which uses low, high and middle parts of Z2.
+If your folder already has a `plans.json` from before, it won't contain this example. Copy it in from the snippets above, or rename `plans.json` and click Reload so the app writes a new file with all the built-in plans.
+
+---
+
+## Disclaimer
+
+HR Zone Coach is **not a medical device**. Zones, plans, calorie estimates and coaching cues are general estimates and not medical advice.
+Talk to a doctor before starting a new training programme, especially if you have a heart condition, high blood pressure or another health concern.
+Stop exercising and get help if you feel chest pain, dizziness, unusual shortness of breath or feel unwell.
+
+## License
+
+[MIT](LICENSE) © 2026 Yurii Soldak
