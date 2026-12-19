@@ -96,6 +96,7 @@ Each zone runs from its own start up to 1 bpm below the next zone's start. Z5 ru
 
 *Visual cues* tab:
 - **Linked bands** (off by default): at a block change the band quickly opens toward the new block (4× the ramp rate), and its far edge slides after you: going up, the bottom edge rises at **up** 20 bpm/min; going down, the top edge falls at **down** 30 bpm/min (both adjustable). A heart rate that gets there faster than that is never flagged. The graph's dashed lines become one continuous line. The tape markers, the EASE OFF / WORK HARDER hint, the voice nudges and the session CSV's `target_lo`/`target_hi` all follow the sliding band, so a big drop into a cool-down doesn't show you as "too high" while your heart rate is still coming down.
+- **HR tape** (horizontal by default): the rolling tape sits under the big number, or vertically to its left. The horizontal tape is wider, so it shows more detail per bpm.
 - **Next block** (on by default): during the last 30 s of a block, the next block's band fades in on the HR tape as dashed brackets.
 - **Steady window** (15 s by default): the yellow min/max markers on the HR tape show the lowest and highest heart rate in this window. A zone change is announced only when the whole window sits inside the new zone, so riding a zone border doesn't trigger constant announcements. Shorter windows announce sooner. `0` turns the markers off and announces every zone change at once.
 

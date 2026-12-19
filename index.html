@@ -95,9 +95,18 @@
   #side { flex: 0 1 36%; min-width: 0; display: flex; flex-direction: column; gap: 1.2vh; justify-content: center; }
   #hrRow { display: flex; align-items: center; gap: 1vw; line-height: .9; }
   #tape { width: 100%; max-width: 760px; height: clamp(34px, 9vh, 76px); display: block; margin: .4vh 0 .8vh; }
-  #hr { font-size: clamp(56px, min(16vw, 30vh), 320px); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+  /* vertical tape: pinned to the left edge of the HR block, same margin (2vw) on the left, top and bottom */
+  #tapeV { display: none; position: absolute; left: 2vw; top: 2vw; width: clamp(80px, 9vw, 130px); height: calc(100% - 4vw); }
+  #hero.tapev #hrCol { flex-direction: row; justify-content: center; padding-left: calc(clamp(80px, 9vw, 130px) + 2vw); }
+  #hero.tapev #battery { left: auto; top: auto; right: 18px; bottom: 14px; }   /* out of the tape's way */
+  #hero.tapev #tape { display: none; }
+  #hero.tapev #tapeV { display: block; }
+  #hero.tapev { padding-bottom: clamp(34px, 6vh, 60px); }          /* same as the top: number centred vertically */
+  #hero.tapev #hrCol { align-items: center; align-self: stretch; }
+  /* big number: always 3 digits wide (2 digits centred) so nothing around it shifts */
+  #hr { width: 3ch; text-align: center; font-size: clamp(64px, min(21vw, 40vh), 420px); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
   #hr.stale { opacity: .3; }
-  #trend { font-size: clamp(24px, min(5vw, 9vh), 100px); width: 1em; text-align: center; opacity: .85; }
+  #trend { display: none; font-size: clamp(24px, min(5vw, 9vh), 100px); width: 1em; text-align: center; opacity: .85; }
   #clues { display: flex; flex-direction: column; gap: .8vh; font-size: clamp(12px, min(1.8vw, 2.8vh), 26px); font-variant-numeric: tabular-nums; }
   .clue { padding: .5vh 12px; border-radius: 10px; background: rgba(0,0,0,.28); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .clue.near { outline: 3px solid #fff; animation: pulse 1s infinite; }
@@ -233,6 +242,7 @@
     <div id="battery"></div>
     <div id="elapsed">00:00</div>
     <div id="hrCol">
+      <canvas id="tapeV"></canvas>
       <div id="hrRow"><div id="trend"></div><div id="hr" class="stale">--</div></div>
       <canvas id="tape"></canvas>
     </div>
@@ -297,6 +307,7 @@
     <label>Linked bands</label><div><label><input id="pLink" type="checkbox"> at a block change, the band quickly opens towards the new block and its far edge slides after you</label>
       <div style="margin-top:6px">up <input id="pRampUp" type="number" min="5" max="120" step="1" placeholder="20" style="width:60px"> bpm/min, down <input id="pRampDown" type="number" min="5" max="120" step="1" placeholder="30" style="width:60px"> bpm/min
       <span class="hint">how fast the edge that holds you back moves: bottom edge when going up, top edge when going down. Used by the graph, the tape markers, the hints and the CSV targets</span></div></div>
+    <label>HR tape</label><div><select id="pTape"><option value="h">Horizontal, under the number</option><option value="v">Vertical, beside the number</option></select></div>
     <label>Next block</label><div><label><input id="pNext" type="checkbox"> preview the next block's band on the HR tape (dashed, fading in) during the last 30 s of a block</label></div>
     <label>Steady window</label><div><input id="pWin" type="number" min="0" max="60" step="1" placeholder="15"> <span class="hint">seconds. Yellow min/max markers on the HR tape show the lowest and highest HR in this window. Zone changes are announced only once the whole window is inside the new zone. 0 = off (no markers, announce at once)</span></div>
   </div>
@@ -1089,6 +1100,7 @@ const NEXT_LEAD = 30;   // next block's band appears on the tape this many secon
 const windowMs = (p = profile()) => (p.steadyWindow ?? 15) * 1000;
 function drawTape(ts) {
   requestAnimationFrame(drawTape);
+  if (profile().tapeDir === 'v') return drawTapeV(ts);
   const cv = $('tape'), dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
   const dt = Math.min(200, ts - (tape.last || ts)); tape.last = ts;
   if (!W || !H || !tape.b) return;
@@ -1184,6 +1196,100 @@ function drawTape(ts) {
   c.shadowBlur = 0;
 }
 
+// Vertical tape (profile setting): same content as the horizontal one, bpm rising upwards, zone bar on the right,
+// the next block's band and off-screen labels at the top/bottom edges
+function drawTapeV(ts) {
+  const cv = $('tapeV'), dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  const dt = Math.min(200, ts - (tape.last || ts)); tape.last = ts;
+  if (!W || !H || !tape.b) return;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  const sig = hasSignal(), b = tape.b;
+  if (sig) tape.v = tape.v == null ? curHR : tape.v + (curHR - tape.v) * Math.min(1, dt / 300);
+  const v = tape.v ?? b[1];
+  const span = H > 380 ? 50 : 34, k = H / span, y = bpm => H / 2 - (bpm - v) * k;
+  const lo = v - span / 2 - 1, hi = v + span / 2 + 1;
+  const z = sig ? zoneOf(curHR, b) : -1;
+  const barX = W * 0.74, r = Math.min(10, W * 0.12), fs = Math.round(Math.min(W * .19, 22));
+  c.save(); c.globalAlpha = sig ? 1 : 0.35;
+  c.beginPath(); c.roundRect(0, 0, W, H, r); c.fillStyle = 'rgba(0,0,0,.38)'; c.fill(); c.clip();
+  // zone colours: wash over the tape + bar on the right, current zone bright
+  for (let i = 0; i <= 5; i++) {
+    const zl = i === 0 ? -Infinity : b[i - 1], zh = i === 5 ? Infinity : b[i];
+    if (zh < lo || zl > hi) continue;
+    const y0 = Math.max(0, y(zh)), y1 = Math.min(H, y(zl));
+    c.fillStyle = ZONE_COLORS[i] + (i === z ? '40' : '14'); c.fillRect(0, y0, barX, y1 - y0);
+    c.fillStyle = ZONE_COLORS[i]; c.globalAlpha = (sig ? 1 : .35) * (i === z ? 1 : .35);
+    c.fillRect(barX, y0, W - barX, y1 - y0); c.globalAlpha = sig ? 1 : .35;
+    if (i > 0 && zl > lo && zl < hi) {
+      c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(barX, y(zl) - 1, W - barX, 2);
+      c.save(); c.translate(W - (W - barX) * .28, y(zl) - 4); c.rotate(-Math.PI / 2);
+      c.fillStyle = i === z ? '#000' : '#fff'; c.font = `700 ${Math.round((W - barX) * .62)}px sans-serif`; c.textAlign = 'left';
+      c.fillText('Z' + i, 0, 0); c.restore();
+    }
+  }
+  const tg = tape.tg, nx = tape.nx, fr = nx ? Math.max(0, Math.min(1, nx.left / NEXT_LEAD)) : 1;
+  const edge = [], edgeFont = `700 ${Math.round(fs * .8)}px sans-serif`, eh = Math.round(fs * .8) * 1.35;
+  const band = (bd, alpha, slot, dashed) => {
+    c.save(); c.globalAlpha *= alpha; if (dashed) c.setLineDash([5, 4]);
+    const yh = y(bd.hi + .5), yl = y(bd.lo - .5);
+    if (yl > 0 && yh < H) {
+      c.fillStyle = 'rgba(255,255,255,.13)'; c.fillRect(0, yh, barX, yl - yh);
+      c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.lineJoin = 'round';
+      const t = W * 0.16, h = Math.min(10, (yl - yh) / 3);
+      c.beginPath(); c.moveTo(2, yh + h); c.lineTo(2, yh); c.lineTo(barX - 2, yh); c.lineTo(barX - 2, yh + h); c.stroke();
+      c.beginPath(); c.moveTo(2, yl - h); c.lineTo(2, yl); c.lineTo(barX - 2, yl); c.lineTo(barX - 2, yl - h); c.stroke();
+      c.fillStyle = '#fff';
+      c.beginPath(); c.moveTo(0, yh); c.lineTo(0, yh + t); c.lineTo(t, yh); c.fill();
+      c.beginPath(); c.moveTo(0, yl); c.lineTo(0, yl - t); c.lineTo(t, yl); c.fill();
+    }
+    c.restore();
+    if (yl <= 0) edge.push({ text: `▲ ${bd.lo}–${bd.hi}`, top: true, slot, alpha });
+    if (yh >= H) edge.push({ text: `${bd.lo}–${bd.hi} ▼`, top: false, slot, alpha });
+  };
+  if (tg) band(tg, 1, 0);
+  if (nx) band(nx, .15 + .45 * (1 - fr), 1, true);
+  const edgeBox = e => { const y0 = e.top ? 2 + e.slot * (eh + 2) : H - 2 - (e.slot + 1) * (eh + 2) + 2; return { x0: 2, x1: W - 2, y0, y1: y0 + eh }; };
+  const boxes = edge.map(edgeBox);
+  // steady window: yellow band over the tick area with markers at both ends
+  if (sig) {
+    const now = Date.now(), ms = windowMs(), win = ms ? live.filter(p => p.t > now - ms).map(p => p.hr) : [];
+    if (win.length >= 2) {
+      const mn = Math.min(...win), mx = Math.max(...win);
+      const y0 = y(mx + .5), y1 = y(mn - .5), x1 = W * .56, m = W * .1;
+      c.fillStyle = 'rgba(253,224,71,.22)'; c.fillRect(x1, y0, barX - x1, y1 - y0);
+      c.fillStyle = '#fde047';
+      c.fillRect(x1, y0 - 1, barX - x1, 2); c.fillRect(x1, y1 - 1, barX - x1, 2);
+      for (const yy of [y0, y1]) { c.beginPath(); c.moveTo(x1 - m, yy - m * .7); c.lineTo(x1 - m, yy + m * .7); c.lineTo(x1, yy); c.fill(); }
+    }
+  }
+  // ticks: every bpm, longer every 5, labels every 10 (hidden under edge labels)
+  c.fillStyle = '#e6edf3'; c.textAlign = 'right'; c.textBaseline = 'middle'; c.font = `600 ${fs}px sans-serif`;
+  for (let bpm = Math.ceil(lo); bpm <= hi; bpm++) {
+    const yy = Math.round(y(bpm)) + .5, len = bpm % 10 === 0 ? W * .3 : bpm % 5 === 0 ? W * .2 : W * .1;
+    c.fillRect(barX - len, yy - .5, len, bpm % 5 === 0 ? 2 : 1);
+    if (bpm % 10 === 0 && !boxes.some(r => yy + fs / 2 > r.y0 && yy - fs / 2 < r.y1)) c.fillText(bpm, barX - W * .33, yy);
+  }
+  c.textBaseline = 'alphabetic';
+  for (const e of edge) {
+    const rb = edgeBox(e);
+    c.save(); c.globalAlpha *= Math.max(e.alpha, .6);
+    c.fillStyle = 'rgba(13,17,23,.85)'; c.beginPath(); c.roundRect(rb.x0, rb.y0, rb.x1 - rb.x0, rb.y1 - rb.y0, 4); c.fill();
+    c.restore(); c.save(); c.globalAlpha *= e.alpha;
+    c.font = edgeFont; c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(e.text, W / 2, (rb.y0 + rb.y1) / 2, W - 8);
+    c.restore();
+  }
+  c.restore();
+  // centre pointer (fixed)
+  const cy = Math.round(H / 2);
+  c.fillStyle = '#fff'; c.shadowColor = 'rgba(0,0,0,.8)'; c.shadowBlur = 6;
+  c.fillRect(W * .08, cy - 1.5, W * .84, 3);
+  c.beginPath(); c.moveTo(0, cy - W * .14); c.lineTo(0, cy + W * .14); c.lineTo(W * .16, cy); c.fill();
+  c.beginPath(); c.moveTo(W, cy - W * .14); c.lineTo(W, cy + W * .14); c.lineTo(W * .84, cy); c.fill();
+  c.shadowBlur = 0;
+}
+
 // ---------- plan messages (banner on the HR panel) ----------
 // Messages currently due in the running block: [{ m, key, left }]
 function activeMessages() {
@@ -1220,6 +1326,7 @@ function renderMessages() {
 // ---------- rendering ----------
 function render() {
   const p = profile(), b = zoneBounds(p), sig = hasSignal();
+  $('hero').classList.toggle('tapev', p.tapeDir === 'v');
   const z = sig ? zoneOf(curHR, b) : null;
   document.documentElement.style.setProperty('--zc', z == null ? '#30363d' : ZONE_COLORS[z]);
   $('hr').textContent = sig ? curHR : '--';
@@ -1381,6 +1488,7 @@ function openProfile(p) {
   $('pName').value = draft.name; $('pDob').value = draft.dob || ''; $('pDob').max = new Date().toISOString().slice(0, 10); $('pSex').value = draft.sex; $('pWeight').value = draft.weight;
   $('pMaxAuto').checked = draft.maxAuto; $('pMax').value = maxHR(draft); $('pRest').value = draft.rest ?? ''; $('pLt2').value = draft.lt2 ?? ''; $('pKcal').value = draft.kcalFactor ?? '';
   $('pWin').value = draft.steadyWindow ?? 15; $('pAnnounce').checked = draft.announceZones !== false; $('pNext').checked = draft.showNext !== false;
+  $('pTape').value = draft.tapeDir === 'v' ? 'v' : 'h';
   $('pLink').checked = draft.linkBands === true; $('pRampUp').value = draft.rampUp || 20; $('pRampDown').value = draft.rampDown || 30;
   { const q = cueOf(draft); $('sBeep').checked = q.beep; $('sVoice').checked = q.voice; $('sApproach').checked = q.approach; $('sPeriodic').value = q.periodic; $('sVol').value = q.vol; }
   $('pMethod').value = draft.method;
@@ -1394,6 +1502,7 @@ function readDraft() {
   { const f = +$('pKcal').value; if (f > 0) draft.kcalFactor = Math.round(f * 100) / 100; else delete draft.kcalFactor; }
   { const w = String($('pWin').value).trim(); draft.steadyWindow = w === '' ? 15 : Math.max(0, Math.min(60, Math.round(+w) || 0)); }
   draft.announceZones = $('pAnnounce').checked; draft.showNext = $('pNext').checked;
+  if ($('pTape').value === 'v') draft.tapeDir = 'v'; else delete draft.tapeDir;
   draft.linkBands = $('pLink').checked; draft.rampUp = Math.max(5, Math.min(120, +$('pRampUp').value || 20)); draft.rampDown = Math.max(5, Math.min(120, +$('pRampDown').value || 30));
   $('pRampUp').disabled = $('pRampDown').disabled = !draft.linkBands;
   draft.cues = { beep: $('sBeep').checked, voice: $('sVoice').checked, approach: $('sApproach').checked, periodic: +$('sPeriodic').value, vol: +$('sVol').value };
