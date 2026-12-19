@@ -39,8 +39,16 @@
   #planSel { flex: 0 1 300px; min-width: 120px; width: 300px; text-overflow: ellipsis; }
   #warmSel { width: 132px; }
   #warmSel.hidden { visibility: hidden; }
-  #connectBtn { width: 104px; }
-  #demoBtn { width: 66px; }
+  /* Connect split button: main part opens the Bluetooth picker, ▾ opens a menu with the simulated monitor */
+  #connWrap { position: relative; display: inline-flex; }
+  #connectBtn { width: 104px; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  #connMore { width: 26px; padding: 7px 0; border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 1px solid rgba(0,0,0,.35); }
+  /* fixed, placed under the ▾ by script: the header clips anything that sticks out of it */
+  #connMenu { display: none; position: fixed; z-index: 50; padding: 4px; border-radius: 10px;
+    background: var(--panel); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+  #connMenu.open { display: block; }
+  #connMenu button { display: block; width: 100%; white-space: nowrap; text-align: left; border: 0; background: transparent; padding: 8px 12px; }
+  #connMenu button:hover:not(:disabled) { background: #30363d; }
   #startBtn { width: 92px; }
   #dirBtn.warn::after { content: ''; position: absolute; top: 4px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: #d29922; }
   #status { width: 150px; overflow: hidden; text-overflow: ellipsis; font-size: 14px; color: var(--muted); }
@@ -215,8 +223,10 @@
   </select>
   <span class="grow"></span>
   <span id="status" title="Not connected"><span class="dot"></span><span id="statusText">Not connected</span></span>
-  <button id="connectBtn" class="primary" title="Connect a Bluetooth heart-rate strap">Connect</button>
-  <button id="demoBtn" title="Simulated heart rate for testing">Demo</button>
+  <span id="connWrap">
+    <button id="connectBtn" class="primary" title="Connect a Bluetooth heart-rate strap">Connect</button><button id="connMore" class="primary" title="More ways to connect" aria-haspopup="menu" aria-expanded="false">▾</button>
+    <div id="connMenu" role="menu"><button id="simBtn" role="menuitem" title="A pretend heart-rate monitor with a realistic simulated athlete, for trying the app without a strap">Connect simulated HR monitor</button></div>
+  </span>
   <span class="sep"></span>
   <button id="startBtn" class="primary" title="Start session (Space)">▶ Start</button>
   <button id="pauseBtn" class="ico" title="Pause (Space)" disabled>⏸</button>
@@ -229,7 +239,7 @@
   <button id="fsBtn" class="ico" title="Fullscreen (F)">⛶</button>
 </header>
 <div id="toast"></div>
-<div class="notice" id="btNotice">Web Bluetooth isn't available in this browser. Open the page in <b>Chrome</b> or <b>Edge</b> on a computer. If you opened it as a file and Connect still fails, serve it locally (see the <a href="https://github.com/ysoldak/hr-zone-coach#readme" target="_blank" rel="noopener">README</a>) or use Demo mode to try it out.</div>
+<div class="notice" id="btNotice">Web Bluetooth isn't available in this browser. Open the page in <b>Chrome</b> or <b>Edge</b> on a computer. If you opened it as a file and Connect still fails, serve it locally (see the <a href="https://github.com/ysoldak/hr-zone-coach#readme" target="_blank" rel="noopener">README</a>) or use <b>▾ → Connect simulated HR monitor</b> to try it out.</div>
 
 <main>
   <section id="planBar" style="display:none">
@@ -435,7 +445,7 @@
     <h3>Quick start</h3>
     <ol>
       <li>Open the app in <b>Chrome</b> or <b>Edge</b> on a computer. Other browsers can't connect to Bluetooth straps.</li>
-      <li>Click <b>Connect</b> and pick your heart-rate strap. Not wearing one? Click <b>Demo</b> to try the app with a simulated athlete.</li>
+      <li>Click <b>Connect</b> and pick your heart-rate strap. Not wearing one? Click <b>▾</b> next to Connect and choose <b>Connect simulated HR monitor</b>, then press <b>Start</b>.</li>
       <li>Click <b>✎</b> next to the profile and enter your date of birth, then your max HR or LT2 on the <i>HR zones</i> tab. Cues are on the <i>Audio cues</i> and <i>Visual cues</i> tabs.</li>
       <li>Pick a plan, or <i>Free session</i>, and press <span class="kbd">Space</span> to start. <span class="kbd">Space</span> pauses and resumes,
         <span class="kbd">Enter</span> skips to the next block, and <b>■</b> finishes, saving or discarding the session.</li>
@@ -826,6 +836,7 @@ let device = null, manualDisconnect = false, demoTimer = null;
 function setStatus(text, cls = '') { $('statusText').textContent = text; $('status').title = text; $('status').className = cls; }
 async function connect() {
   if (device?.gatt?.connected) { manualDisconnect = true; device.gatt.disconnect(); return; }
+  if (demoTimer) { stopDemo(); return; }
   if (!navigator.bluetooth) { $('btNotice').style.display = 'block'; return; }
   stopDemo();
   unlockAudio();
@@ -849,7 +860,7 @@ async function connectGatt() {
   });
   await ch.startNotifications();
   setStatus(device.name || 'HR monitor', 'on');
-  $('connectBtn').textContent = 'Disconnect'; $('connectBtn').title = 'Disconnect ' + (device.name || 'HR monitor');
+  setConnBtn(true, 'Disconnect ' + (device.name || 'HR monitor'));
   try {
     const bs = await server.getPrimaryService('battery_service');
     const bc = await bs.getCharacteristic('battery_level');
@@ -857,7 +868,8 @@ async function connectGatt() {
   } catch { $('battery').textContent = ''; }
 }
 async function onDisconnected() {
-  $('connectBtn').textContent = 'Connect'; $('connectBtn').title = 'Connect a Bluetooth heart-rate strap';
+  if (demoTimer) return;          // switched to the simulated monitor
+  setConnBtn(false);
   if (manualDisconnect) { setStatus('Disconnected'); return; }
   setStatus('Signal lost. Reconnecting…', 'warn');
   speak('Heart rate monitor disconnected');
@@ -868,13 +880,20 @@ async function onDisconnected() {
   setStatus('Disconnected', 'warn');
 }
 
-// Demo: simulated HR wandering through zones
-function toggleDemo() {
-  if (demoTimer) { stopDemo(); return; }
+// Simulated HR monitor (Connect ▾ menu): HR wandering through zones. Recorded as source 'Demo' in the CSV
+function startDemo() {
+  if (demoTimer) return;
+  if (device?.gatt?.connected) { manualDisconnect = true; device.gatt.disconnect(); }
   unlockAudio();
   demo.hr = demo.eff = (profile().rest || 68) + 6; demo.blk = -2; demo.err = 0; demo.t = 0;
   demoTimer = setInterval(() => onHR(demoStep(), 'Demo'), 1000);
-  setStatus('Demo (simulated)', 'on'); $('demoBtn').textContent = 'Stop';
+  setStatus('Simulated HR', 'on'); setConnBtn(true, 'Disconnect the simulated HR monitor');
+  if (!session.active) toast('Simulated HR monitor connected. Press ▶ Start (Space) to begin a session.');
+}
+function setConnBtn(on, title) {
+  $('connectBtn').textContent = on ? 'Disconnect' : 'Connect';
+  $('connectBtn').title = on ? title : 'Connect a Bluetooth heart-rate strap';
+  $('simBtn').disabled = !!demoTimer;
 }
 // Simulated athlete. Effort -> HR passes through two lags (S-shaped rise ~1 min to settle), HR drifts up slowly
 // and has beat noise. Each block starts clean, too hard (overshoot) or too soft (stays below); mid-block lapses
@@ -913,7 +932,7 @@ function demoStep() {
 }
 function stopDemo() {
   if (!demoTimer) return; clearInterval(demoTimer); demoTimer = null;
-  $('demoBtn').textContent = 'Demo'; setStatus('Not connected');
+  setConnBtn(false); setStatus('Not connected');
 }
 
 // ---------- audio & voice ----------
@@ -2012,7 +2031,18 @@ if (FIRST_VISIT) setTimeout(openWelcome, 300);
 
 // ---------- wiring ----------
 $('connectBtn').onclick = connect;
-$('demoBtn').onclick = toggleDemo;
+{ // Connect ▾ menu
+  const menu = $('connMenu'), more = $('connMore');
+  const show = on => {
+    if (on) { const r = more.getBoundingClientRect(); menu.style.top = r.bottom + 4 + 'px'; menu.style.right = innerWidth - r.right + 'px'; }
+    menu.classList.toggle('open', on); more.setAttribute('aria-expanded', on);
+  };
+  addEventListener('resize', () => show(false));
+  more.onclick = e => { e.stopPropagation(); show(!menu.classList.contains('open')); };
+  $('simBtn').onclick = () => { show(false); startDemo(); };
+  document.addEventListener('click', e => { if (!menu.contains(e.target)) show(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') show(false); });
+}
 $('startBtn').onclick = startSession;
 $('pauseBtn').onclick = pauseSession;
 $('stopBtn').onclick = openFinishDialog;

@@ -12,7 +12,7 @@ There's nothing to install, no account and no server. It's one `index.html` file
 - Profiles with zones from % of max HR, % of HR reserve (Karvonen) or % of LT2
 - Workout plans with per-block targets (whole zones, part of a zone, % or fixed BPM), a countdown, and what's next
 - **EASE OFF / WORK HARDER** warnings, beeps and voice cues, and a live graph of the whole session showing the target band
-- Built-in plan editor, warm-up length option, and a realistic demo mode with no strap needed
+- Built-in plan editor, warm-up length option, and a simulated HR monitor (realistic athlete) for trying it without a strap
 - Profiles, plans and per-second session logs stored in a local folder you choose
 
 ## Running it
@@ -22,7 +22,7 @@ There's nothing to install, no account and no server. It's one `index.html` file
    `python3 -m http.server` in this folder, then open <http://localhost:8000>.
 2. On the first visit, a **welcome** dialog asks for your age (or date of birth), and optionally your max or threshold (LT2) heart rate and fitness level, and suggests a starting plan. It then offers to choose a data folder. Folder storage needs Chrome or Edge on a computer. On tablets, phones, Safari and Firefox, settings stay in the browser and sessions are downloaded as CSV files. If you've used the app before, **Open my data folder…** loads your existing profiles and plans.
 3. **Connect** pairs the strap. The strap must not be connected to another app at the same time.
-   **Demo** simulates a realistic workout if you just want to try the app.
+   No strap? Click **▾** next to Connect and choose **Connect simulated HR monitor**: a pretend monitor with a realistic simulated athlete. It only supplies the heart rate, so you still press **▶ Start**.
 4. Choose a **profile** and a **plan**, then press **▶ Start** (or Space).
    Keys: **Space** starts, pauses or resumes. **Enter** advances to the next plan block. Press it several times to jump ahead, e.g. straight to the cool-down. The ⏭ button next to the block countdown does the same.
    **F** toggles fullscreen.
