@@ -114,7 +114,6 @@
   /* big number: always 3 digits wide (2 digits centred) so nothing around it shifts */
   #hr { width: 3ch; text-align: center; font-size: clamp(64px, min(21vw, 40vh), 420px); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
   #hr.stale { opacity: .3; }
-  #trend { display: none; font-size: clamp(24px, min(5vw, 9vh), 100px); width: 1em; text-align: center; opacity: .85; }
   #clues { display: flex; flex-direction: column; gap: .8vh; font-size: clamp(12px, min(1.8vw, 2.8vh), 26px); font-variant-numeric: tabular-nums; }
   .clue { padding: .5vh 12px; border-radius: 10px; background: rgba(0,0,0,.28); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .clue.near { outline: 3px solid #fff; animation: pulse 1s infinite; }
@@ -253,7 +252,7 @@
     <div id="elapsed">00:00</div>
     <div id="hrCol">
       <canvas id="tapeV"></canvas>
-      <div id="hrRow"><div id="trend"></div><div id="hr" class="stale">--</div></div>
+      <div id="hrRow"><div id="hr" class="stale">--</div></div>
       <canvas id="tape"></canvas>
     </div>
     <div id="side">
@@ -344,8 +343,6 @@
   </div>
 </dialog>
 
-<!-- Settings dialog -->
-
 <!-- Plan editor dialog -->
 <dialog id="planDlg">
   <h2>Plan editor</h2>
@@ -392,7 +389,7 @@
   </div>
 </dialog>
 
-<!-- History dialog -->
+<!-- First-visit welcome dialog -->
 <dialog id="welcomeDlg">
   <div id="wStep1">
     <h2>Welcome to HR Zone Coach</h2>
@@ -435,6 +432,7 @@
   </div>
 </dialog>
 
+<!-- About dialog -->
 <dialog id="aboutDlg">
   <h2>HR Zone Coach</h2>
   <div class="about">
@@ -448,7 +446,7 @@
       <li>Click <b>Connect</b> and pick your heart-rate strap. Not wearing one? Click <b>▾</b> next to Connect and choose <b>Connect simulated HR monitor</b>, then press <b>Start</b>.</li>
       <li>Click <b>✎</b> next to the profile and enter your date of birth, then your max HR or LT2 on the <i>HR zones</i> tab. Cues are on the <i>Audio cues</i> and <i>Visual cues</i> tabs.</li>
       <li>Pick a plan, or <i>Free session</i>, and press <span class="kbd">Space</span> to start. <span class="kbd">Space</span> pauses and resumes,
-        <span class="kbd">Enter</span> skips to the next block, and <b>■</b> finishes, saving or discarding the session.</li>
+        <span class="kbd">Enter</span> skips to the next block, <span class="kbd">F</span> toggles fullscreen, and <b>■</b> finishes, saving or discarding the session.</li>
       <li>Optionally, click <b>📁</b> and choose a folder. The app saves your profiles, plans and every session there as files (CSV), so you can analyse them later.</li>
     </ol>
     <p>Everything else (zone methods, writing your own plans, messages, cues, the data files) is explained in the <a href="https://github.com/ysoldak/hr-zone-coach#readme" target="_blank" rel="noopener"><b>README</b></a>.</p>
@@ -473,6 +471,7 @@
   <div class="actions"><button id="aboutClose" class="primary">Close</button></div>
 </dialog>
 
+<!-- History dialog -->
 <dialog id="histDlg">
   <h2>History</h2>
   <div id="histList"></div>
@@ -502,20 +501,23 @@ const fmtTime = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 
 
 // ---------- state ----------
 const FIRST_VISIT = !localStorage.getItem(LS_STATE);   // nothing saved in this browser yet: show the welcome dialog
+const CUE_DEFAULTS = { beep: true, voice: true, approach: true, periodic: 0, vol: 0.7 };
 let state = loadState();
+// Every profile has all of these fields (profiles.json holds them as they are)
 function defaultProfile(name = 'Me') {
-  return { id: crypto.randomUUID(), name, dob: null, age: 40, sex: 'm', weight: 80, maxAuto: true, max: 180, rest: null, method: 'max',
-    zones: DEFAULT_ZONES.map(z => ({ ...z })) };
+  return { id: crypto.randomUUID(), name, dob: null, age: 40, sex: 'm', weight: 80, maxAuto: true, max: 180, rest: null, lt2: null, method: 'max',
+    zones: DEFAULT_ZONES.map(z => ({ ...z })), kcalFactor: 1,
+    cues: { ...CUE_DEFAULTS }, announceZones: true, steadyWindow: 15, showNext: true, tapeDir: 'h', linkBands: false, rampUp: 20, rampDown: 30 };
 }
 function loadState() {
   try { const s = JSON.parse(localStorage.getItem(LS_STATE)); if (s && s.profiles?.length) return s; } catch {}
   const p = defaultProfile();
   return { profiles: [p], activeId: p.id,
-    planId: 'free', settings: { beep: true, voice: true, approach: true, periodic: 0, vol: 0.7 } };
+    planId: 'free', settings: { warmup: 'full' } };   // settings: app-wide options
 }
 function saveState() { localStorage.setItem(LS_STATE, JSON.stringify(state)); }
 const profile = () => state.profiles.find(p => p.id === state.activeId) || state.profiles[0];
-function ageOf(p, at = new Date()) {   // whole years from date of birth; falls back to stored age for old profiles
+function ageOf(p, at = new Date()) {   // whole years from date of birth; the starter profile's age until one is set
   if (!p.dob) return p.age || 40;
   const [y, m, d] = p.dob.split('-').map(Number);
   return at.getFullYear() - y - (at.getMonth() + 1 < m || (at.getMonth() + 1 === m && at.getDate() < d) ? 1 : 0);
@@ -532,7 +534,6 @@ function convPct(p, pct) {
 const basisName = p => p.method === 'hrr' && p.rest ? 'HRR' : p.method === 'lt2' && p.lt2 ? 'LT2' : 'max HR';
 function zoneBounds(p) { return [...p.zones.map(z => convPct(p, z.from)), maxHR(p)]; }
 function zoneOf(hr, b) { for (let i = 5; i >= 1; i--) if (hr >= b[i - 1]) return i; return 0; }
-const zoneLabel = (z, p) => z === 0 ? 'Below zone 1' : `Zone ${z} · ${p.zones[z - 1].name}`;
 
 // ---------- plans ----------
 const MIN = 60;
@@ -577,7 +578,7 @@ try { const c = JSON.parse(localStorage.getItem(LS_PLANS)); if (c) PLANS = [FREE
 const basePlan = () => PLANS.find(p => p.id === state.planId) || PLANS[0];
 // Warm-up option: segments marked "warmup": true, or labelled "Warm…", are kept, halved, cut to 2 min or dropped
 const isWarmup = s => s.warmup === true || (s.warmup !== false && /^\s*warm/i.test(s.label));
-const warmMode = () => state.settings.warmup || 'full';
+const warmMode = () => state.settings.warmup;
 function applyWarmup(pl, mode) {
   if (mode === 'full' || !pl.segs.some(isWarmup)) return pl;
   const segs = pl.segs.flatMap(s => !isWarmup(s) ? [s] : mode === 'off' ? []
@@ -752,7 +753,7 @@ function renderPlan(b) {
   const cur = pos.seg ? effTarget(pl, p, t) : null;
   tape.tg = cur;
   // next block's band, shown on the tape during the last NEXT_LEAD s of this block (skipped if it is the same band)
-  const nxs = pos.seg && pos.left <= NEXT_LEAD && p.showNext !== false ? pl.segs[pos.i + 1] : null, nxt = nxs ? segTarget(nxs, p) : null;
+  const nxs = pos.seg && pos.left <= NEXT_LEAD && p.showNext ? pl.segs[pos.i + 1] : null, nxt = nxs ? segTarget(nxs, p) : null;
   tape.nx = nxt && (nxt.lo !== cur.nomLo || nxt.hi !== cur.nomHi) ? { lo: nxt.lo, hi: nxt.hi, left: pos.left } : null;
   $('pbSkip').classList.toggle('on', !!pos.seg && session.running);
   if (pos.seg) {
@@ -807,12 +808,12 @@ function skipBlock() {
   session.plan = { ...pl, segs };
   const next = planPos(session.plan, session.elapsed).seg;
   toast(`Skipped ${pos.seg.label}${next ? ' → ' + next.label : ' (plan complete)'}`);
-  lastBlockIdx = -1; demo.blk = -2;
+  lastBlockIdx = -1; sim.blk = -2;
   planTick(); render();
 }
 
 // ---------- live HR ----------
-let curHR = null, lastHRAt = 0, curSrc = null;   // curSrc: 'Demo' or 'BT: <device name>'
+let curHR = null, lastHRAt = 0, curSrc = null;   // curSrc: 'Simulated' or 'BT: <device name>'
 const live = [];            // {t, hr} raw readings, last 60 s (for trend)
 const recent = [];          // 1 Hz values, last 10 min (chart when idle)
 function onHR(hr, src) {
@@ -832,13 +833,13 @@ function trendPerMin() {   // linear regression over last 15 s
 }
 
 // ---------- Bluetooth ----------
-let device = null, manualDisconnect = false, demoTimer = null;
+let device = null, manualDisconnect = false, simTimer = null;
 function setStatus(text, cls = '') { $('statusText').textContent = text; $('status').title = text; $('status').className = cls; }
 async function connect() {
   if (device?.gatt?.connected) { manualDisconnect = true; device.gatt.disconnect(); return; }
-  if (demoTimer) { stopDemo(); return; }
+  if (simTimer) { stopSim(); return; }
   if (!navigator.bluetooth) { $('btNotice').style.display = 'block'; return; }
-  stopDemo();
+  stopSim();
   unlockAudio();
   try {
     device = await navigator.bluetooth.requestDevice({ filters: [{ services: ['heart_rate'] }], optionalServices: ['battery_service'] });
@@ -868,7 +869,7 @@ async function connectGatt() {
   } catch { $('battery').textContent = ''; }
 }
 async function onDisconnected() {
-  if (demoTimer) return;          // switched to the simulated monitor
+  if (simTimer) return;          // switched to the simulated monitor
   setConnBtn(false);
   if (manualDisconnect) { setStatus('Disconnected'); return; }
   setStatus('Signal lost. Reconnecting…', 'warn');
@@ -880,69 +881,67 @@ async function onDisconnected() {
   setStatus('Disconnected', 'warn');
 }
 
-// Simulated HR monitor (Connect ▾ menu): HR wandering through zones. Recorded as source 'Demo' in the CSV
-function startDemo() {
-  if (demoTimer) return;
+// Simulated HR monitor (Connect ▾ menu): HR wandering through zones. Recorded as source 'Simulated' in the CSV
+function startSim() {
+  if (simTimer) return;
   if (device?.gatt?.connected) { manualDisconnect = true; device.gatt.disconnect(); }
   unlockAudio();
-  demo.hr = demo.eff = (profile().rest || 68) + 6; demo.blk = -2; demo.err = 0; demo.t = 0;
-  demoTimer = setInterval(() => onHR(demoStep(), 'Demo'), 1000);
+  sim.hr = sim.eff = (profile().rest || 68) + 6; sim.blk = -2; sim.err = 0; sim.t = 0;
+  simTimer = setInterval(() => onHR(simStep(), 'Simulated'), 1000);
   setStatus('Simulated HR', 'on'); setConnBtn(true, 'Disconnect the simulated HR monitor');
   if (!session.active) toast('Simulated HR monitor connected. Press ▶ Start (Space) to begin a session.');
 }
 function setConnBtn(on, title) {
   $('connectBtn').textContent = on ? 'Disconnect' : 'Connect';
   $('connectBtn').title = on ? title : 'Connect a Bluetooth heart-rate strap';
-  $('simBtn').disabled = !!demoTimer;
+  $('simBtn').disabled = !!simTimer;
 }
 // Simulated athlete. Effort -> HR passes through two lags (S-shaped rise ~1 min to settle), HR drifts up slowly
 // and has beat noise. Each block starts clean, too hard (overshoot) or too soft (stays below); mid-block lapses
 // happen now and then. The athlete corrects only after noticing they're off target for 8-20 s.
-const demo = { hr: 75, eff: 75, err: 0, blk: -2, t: 0, offFor: 0, react: 12 };
+const sim = { hr: 75, eff: 75, err: 0, blk: -2, t: 0, offFor: 0, react: 12 };
 const randn = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
 const rnd = (a, b) => a + Math.random() * (b - a);
-function demoEpisode(kind) {
-  demo.err = kind === 'over' ? rnd(9, 16) : kind === 'under' ? -rnd(8, 14) : randn() * 2;
-  demo.react = rnd(8, 20); demo.offFor = 0;
+function simEpisode(kind) {
+  sim.err = kind === 'over' ? rnd(9, 16) : kind === 'under' ? -rnd(8, 14) : randn() * 2;
+  sim.react = rnd(8, 20); sim.offFor = 0;
 }
-function demoStep() {
+function simStep() {
   const p = profile(), b = zoneBounds(p), rest = p.rest || 68;
   let goal;
-  // working whenever a session runs; with no session, work anyway on the demo's own clock
-  const working = session.running || !session.active, t = session.running ? session.elapsed : demo.t++;
+  // working whenever a session runs; with no session, work anyway on the simulator's own clock
+  const working = session.running || !session.active, t = session.running ? session.elapsed : sim.t++;
   if (working) {
     const pl = plan(), pos = pl.segs.length ? planPos(pl, t) : null;
     const z = pos?.seg ? segTarget(pos.seg, p).z : pos ? [1, 1] : [2, 2];
     const [lo, hi] = pos?.seg ? (t => [t.lo, t.hi])(segTarget(pos.seg, p)) : targetBpm(z, b);
     const blk = pos ? pos.i : -1;
-    if (blk !== demo.blk) {                       // new block: clean / overshoot / too soft
-      demo.blk = blk; const r = Math.random();
-      demoEpisode(r < 0.35 ? 'over' : r < 0.6 ? 'under' : 'clean');
+    if (blk !== sim.blk) {                       // new block: clean / overshoot / too soft
+      sim.blk = blk; const r = Math.random();
+      simEpisode(r < 0.35 ? 'over' : r < 0.6 ? 'under' : 'clean');
     } else if (Math.random() < 1 / 150) {         // mid-block lapse or surge, ~every 2.5 min
-      demoEpisode(Math.random() < 0.5 ? 'over' : 'under');
+      simEpisode(Math.random() < 0.5 ? 'over' : 'under');
     }
     const off = curHR != null && (curHR > hi || curHR < lo);
-    demo.offFor = off ? demo.offFor + 1 : 0;
-    demo.err = demo.err * (demo.offFor > demo.react ? 0.93 : 0.997) + randn() * 0.3;
-    goal = (lo + hi) / 2 + demo.err + t / 60 * 0.2;   // cardiac drift ~ +0.2 bpm/min
+    sim.offFor = off ? sim.offFor + 1 : 0;
+    sim.err = sim.err * (sim.offFor > sim.react ? 0.93 : 0.997) + randn() * 0.3;
+    goal = (lo + hi) / 2 + sim.err + t / 60 * 0.2;   // cardiac drift ~ +0.2 bpm/min
   } else goal = rest + 18;                              // paused: recovering
-  demo.eff += (goal - demo.eff) / 12;                   // effort ramps
-  demo.hr += (demo.eff - demo.hr) / (demo.eff > demo.hr ? 25 : 35);   // heart follows with lag
-  return Math.round(demo.hr + randn() * 1.1);
+  sim.eff += (goal - sim.eff) / 12;                   // effort ramps
+  sim.hr += (sim.eff - sim.hr) / (sim.eff > sim.hr ? 25 : 35);   // heart follows with lag
+  return Math.round(sim.hr + randn() * 1.1);
 }
-function stopDemo() {
-  if (!demoTimer) return; clearInterval(demoTimer); demoTimer = null;
+function stopSim() {
+  if (!simTimer) return; clearInterval(simTimer); simTimer = null;
   setConnBtn(false); setStatus('Not connected');
 }
 
 // ---------- audio & voice ----------
-// Cue settings live in the profile (p.cues); profiles saved before that fall back to the old app-wide settings
-const CUE_DEFAULTS = { beep: true, voice: true, approach: true, periodic: 0, vol: 0.7 };
+// Cue settings live in the profile (p.cues)
 let cueTest = null;           // profile dialog's Test button: values not saved yet
-const cueOf = p => { const o = { ...CUE_DEFAULTS }; for (const k in o) { if (state.settings[k] != null) o[k] = state.settings[k]; if (p?.cues?.[k] != null) o[k] = p.cues[k]; } return o; };
-const cues = () => cueTest || cueOf(profile());
+const cues = () => cueTest || profile().cues;
 let actx = null;
-function unlockAudio() { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); }
+function unlockAudio() { if (!actx) actx = new (AudioContext)(); if (actx.state === 'suspended') actx.resume(); }
 function tone(freq, start, dur, vol = 1) {
   if (!actx) return;
   const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + start;
@@ -981,7 +980,7 @@ function cueTick() {
   if (sz !== null && sz !== announcedZone) {
     const up = sz > announcedZone; announcedZone = sz;
     if (now - blockChangedAt >= 8000) {        // a block change just announced itself
-      if (p.announceZones !== false) {
+      if (p.announceZones) {
         if (cues().beep) up ? beepUp() : beepDown();
         setTimeout(() => speak(sz === 0 ? 'Below zone 1' : `Zone ${sz}, ${p.zones[sz - 1].name}`), cues().beep ? 700 : 0);
       }
@@ -1010,7 +1009,7 @@ function etaInfo(hr, b, z) {
 var session = { running: false, active: false, start: null, elapsed: 0, hr: [], ts: [], blk: [], src: [], zoneSecs: [0, 0, 0, 0, 0, 0], kcal: 0, plan: null, msgDone: new Set() };
 function startSession() {
   if (session.active && !session.running) ensureDirPermission();
-  unlockAudio(); demo.blk = -2;
+  unlockAudio(); sim.blk = -2;
   if (session.active && !session.running) { session.running = true; updateButtons(); requestWake(); return; }
   Object.assign(session, { running: true, active: true, start: Date.now(), elapsed: 0, hr: [], ts: [], blk: [], src: [], zoneSecs: [0, 0, 0, 0, 0, 0], kcal: 0,
     plan: configuredPlan(), msgDone: new Set() });
@@ -1086,7 +1085,7 @@ function compressBand(blk) {
 function kcalPerMin(hr, p) {  // Keytel et al. 2005
   const k = p.sex === 'f' ? (-20.4022 + 0.4472 * hr - 0.1263 * p.weight + 0.074 * ageOf(p))
                           : (-55.0969 + 0.6309 * hr + 0.1988 * p.weight + 0.2017 * ageOf(p));
-  return Math.max(0, k / 4.184) * (p.kcalFactor > 0 ? p.kcalFactor : 1);
+  return Math.max(0, k / 4.184) * p.kcalFactor;
 }
 function sessionTick() {
   const v = hasSignal() ? curHR : null;
@@ -1116,7 +1115,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 const tape = { v: null, b: null, tg: null, nx: null, last: 0 };
 const NEXT_LEAD = 30;   // next block's band appears on the tape this many seconds ahead
 // Steady window (per profile, default 15 s): min/max markers on the tape, and the span a zone change must fill before it is announced
-const windowMs = (p = profile()) => (p.steadyWindow ?? 15) * 1000;
+const windowMs = (p = profile()) => p.steadyWindow * 1000;
 function drawTape(ts) {
   requestAnimationFrame(drawTape);
   if (profile().tapeDir === 'v') return drawTapeV(ts);
@@ -1352,15 +1351,13 @@ function render() {
   $('hr').classList.toggle('stale', !sig);
   if (z == null) {
     $('clueUp').textContent = $('clueDown').textContent = '';
-    $('clueUp').style.display = $('clueDown').style.display = 'none'; $('trend').textContent = ''; $('eta').textContent = '';
+    $('clueUp').style.display = $('clueDown').style.display = 'none'; $('eta').textContent = '';
   } else {
     const up = $('clueUp'), dn = $('clueDown');
     if (z < 5) { const d = b[z] - curHR; up.style.display = ''; up.textContent = `▲ Z${z + 1} at ${b[z]} (+${d})`; up.classList.toggle('near', d <= 3); }
     else up.style.display = 'none';
     if (z > 0) { const d = curHR - b[z - 1] + 1; dn.style.display = ''; dn.textContent = `▼ ${z === 1 ? 'below Z1' : 'Z' + (z - 1)} at ${b[z - 1] - 1} (−${d})`; dn.classList.toggle('near', d <= 3); }
     else dn.style.display = 'none';
-    const tr = trendPerMin();
-    $('trend').textContent = tr > 3 ? '↑' : tr < -3 ? '↓' : '→';
     const eta = etaInfo(curHR, b, z);
     $('eta').textContent = eta ? `${eta.dir === 'up' ? 'Reaching' : 'Dropping to'} ${eta.zone === 0 ? 'below Z1' : 'Z' + eta.zone} in ~${Math.round(eta.secs)} s` : '';
   }
@@ -1465,7 +1462,7 @@ function drawChart(cv, data, b, opts = {}) {
 // (lower edge up at "up" bpm/min, upper edge down at "down"); an edge that widens the band moves at once;
 // lo0/hi0 = edge at the block start, tlo/thi = seconds into the block until it reaches lo/hi.
 const OPEN_FACTOR = 4;   // the band's opening edge moves this many times faster than the ramp
-const rampOf = p => ({ on: p.linkBands === true, up: p.rampUp || 20, down: p.rampDown || 30 });   // bpm per minute
+const rampOf = p => ({ on: p.linkBands, up: p.rampUp, down: p.rampDown });   // bpm per minute
 function planBand(pl, p) {
   const rp = rampOf(p); let t = 0, plo = null, phi = null;
   return pl.segs.map(sg => {
@@ -1505,11 +1502,11 @@ function escapeHtml(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;
 function openProfile(p) {
   draft = JSON.parse(JSON.stringify(p));
   $('pName').value = draft.name; $('pDob').value = draft.dob || ''; $('pDob').max = new Date().toISOString().slice(0, 10); $('pSex').value = draft.sex; $('pWeight').value = draft.weight;
-  $('pMaxAuto').checked = draft.maxAuto; $('pMax').value = maxHR(draft); $('pRest').value = draft.rest ?? ''; $('pLt2').value = draft.lt2 ?? ''; $('pKcal').value = draft.kcalFactor ?? '';
-  $('pWin').value = draft.steadyWindow ?? 15; $('pAnnounce').checked = draft.announceZones !== false; $('pNext').checked = draft.showNext !== false;
-  $('pTape').value = draft.tapeDir === 'v' ? 'v' : 'h';
-  $('pLink').checked = draft.linkBands === true; $('pRampUp').value = draft.rampUp || 20; $('pRampDown').value = draft.rampDown || 30;
-  { const q = cueOf(draft); $('sBeep').checked = q.beep; $('sVoice').checked = q.voice; $('sApproach').checked = q.approach; $('sPeriodic').value = q.periodic; $('sVol').value = q.vol; }
+  $('pMaxAuto').checked = draft.maxAuto; $('pMax').value = maxHR(draft); $('pRest').value = draft.rest ?? ''; $('pLt2').value = draft.lt2 ?? ''; $('pKcal').value = draft.kcalFactor;
+  $('pWin').value = draft.steadyWindow; $('pAnnounce').checked = draft.announceZones; $('pNext').checked = draft.showNext;
+  $('pTape').value = draft.tapeDir;
+  $('pLink').checked = draft.linkBands; $('pRampUp').value = draft.rampUp; $('pRampDown').value = draft.rampDown;
+  { const q = draft.cues; $('sBeep').checked = q.beep; $('sVoice').checked = q.voice; $('sApproach').checked = q.approach; $('sPeriodic').value = q.periodic; $('sVol').value = q.vol; }
   $('pMethod').value = draft.method;
   $('pDelete').disabled = state.profiles.length < 2 || !state.profiles.some(x => x.id === draft.id);
   renderZoneRows(); showProfileTab('basics'); $('profileDlg').showModal(); updateZoneRanges();
@@ -1518,10 +1515,10 @@ function readDraft() {
   draft.name = $('pName').value.trim() || 'Profile'; draft.dob = $('pDob').value || null;
   $('pAgeOut').textContent = draft.dob ? `age ${ageOf(draft)}` : `required (age ${ageOf(draft)} used until set)`; draft.sex = $('pSex').value;
   draft.weight = +$('pWeight').value || 75; draft.maxAuto = $('pMaxAuto').checked;
-  { const f = +$('pKcal').value; if (f > 0) draft.kcalFactor = Math.round(f * 100) / 100; else delete draft.kcalFactor; }
-  { const w = String($('pWin').value).trim(); draft.steadyWindow = w === '' ? 15 : Math.max(0, Math.min(60, Math.round(+w) || 0)); }
+  { const f = +$('pKcal').value; draft.kcalFactor = f > 0 ? Math.round(f * 100) / 100 : 1; }
+  { const w = $('pWin').value.trim(); draft.steadyWindow = w === '' ? 15 : Math.max(0, Math.min(60, Math.round(+w) || 0)); }
   draft.announceZones = $('pAnnounce').checked; draft.showNext = $('pNext').checked;
-  if ($('pTape').value === 'v') draft.tapeDir = 'v'; else delete draft.tapeDir;
+  draft.tapeDir = $('pTape').value;
   draft.linkBands = $('pLink').checked; draft.rampUp = Math.max(5, Math.min(120, +$('pRampUp').value || 20)); draft.rampDown = Math.max(5, Math.min(120, +$('pRampDown').value || 30));
   $('pRampUp').disabled = $('pRampDown').disabled = !draft.linkBands;
   draft.cues = { beep: $('sBeep').checked, voice: $('sVoice').checked, approach: $('sApproach').checked, periodic: +$('sPeriodic').value, vol: +$('sVol').value };
@@ -1584,7 +1581,7 @@ $('pDelete').onclick = () => {
 $('editProfileBtn').onclick = () => openProfile(profile());
 $('profileSel').onchange = e => { state.activeId = e.target.value; saveState(); saveProfilesToDisk(); announcedZone = null; render(); };
 
-// ---------- settings dialog ----------
+// ---------- profile dialog: Test cues ----------
 $('sTest').onclick = () => {          // test with the values in the dialog, before saving
   readDraft(); unlockAudio(); cueTest = draft.cues;
   beepUp(); setTimeout(() => { speak('Zone 3, ' + draft.zones[2].name); cueTest = null; }, 700);
@@ -1606,7 +1603,7 @@ function renderHistory() {
   const tot = s.zoneSecs.reduce((a, b) => a + b, 0) || 1;
   $('histDetail').innerHTML = `<canvas id="hChart"></canvas><div style="display:flex;gap:16px;margin-top:8px;flex-wrap:wrap">` +
     s.zoneSecs.map((v, i) => v || i ? `<span><span class="sw" style="background:${ZONE_COLORS[i]}"></span>${i ? 'Z' + i + ' ' + escapeHtml(s.zoneNames[i - 1]) : '<Z1'}: ${fmtTime(v)} (${Math.round(v / tot * 100)}%)</span>` : '').join('') + '</div>';
-  requestAnimationFrame(() => drawChart($('hChart'), s.hr, s.bounds, s.band ? { band: s.band } : {}));
+  requestAnimationFrame(() => drawChart($('hChart'), s.hr, s.bounds, { band: s.band.length ? s.band : null }));
 }
 $('histBtn').onclick = () => { renderHistory(); $('histDlg').showModal(); };
 $('aboutBtn').onclick = () => $('aboutDlg').showModal();
@@ -1741,7 +1738,7 @@ async function syncFromDisk({ profiles = true, plans: loadPlans = true } = {}) {
     const pj = profiles ? await readJson('profiles.json') : null;
     if (!profiles) msgs.push('profiles saved');
     else if (Array.isArray(pj?.profiles) && pj.profiles.length) {
-      state.profiles = pj.profiles.map(x => ({ ...defaultProfile(x.name || 'Profile'), ...x, zones: (x.zones?.length === 5 ? x.zones : DEFAULT_ZONES).map(z => ({ ...z })) }));
+      state.profiles = pj.profiles;
       if (state.profiles.some(x => x.id === pj.activeId)) state.activeId = pj.activeId;
       else if (!state.profiles.some(x => x.id === state.activeId)) state.activeId = state.profiles[0].id;
       saveState(); msgs.push(`${state.profiles.length} profile(s)`);
@@ -2039,7 +2036,7 @@ $('connectBtn').onclick = connect;
   };
   addEventListener('resize', () => show(false));
   more.onclick = e => { e.stopPropagation(); show(!menu.classList.contains('open')); };
-  $('simBtn').onclick = () => { show(false); startDemo(); };
+  $('simBtn').onclick = () => { show(false); startSim(); };
   document.addEventListener('click', e => { if (!menu.contains(e.target)) show(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') show(false); });
 }

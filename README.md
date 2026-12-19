@@ -8,7 +8,8 @@ There's nothing to install, no account and no server. It's one `index.html` file
 
 **Features**
 
-- Large live HR display with the current zone, the zones above and below, a trend arrow and the time to the next zone
+- Large live HR display with the current zone, the zones above and below, and the time to the next zone
+- Rolling HR tape (like an altimeter) showing your target band, the next block's band and your recent min/max
 - Profiles with zones from % of max HR, % of HR reserve (Karvonen) or % of LT2
 - Workout plans with per-block targets (whole zones, part of a zone, % or fixed BPM), a countdown, and what's next
 - **EASE OFF / WORK HARDER** warnings, beeps and voice cues, and a live graph of the whole session showing the target band
@@ -27,6 +28,18 @@ There's nothing to install, no account and no server. It's one `index.html` file
    Keys: **Space** starts, pauses or resumes. **Enter** advances to the next plan block. Press it several times to jump ahead, e.g. straight to the cool-down. The ⏭ button next to the block countdown does the same.
    **F** toggles fullscreen.
 5. **■** (Finish) shows a summary and asks whether to **Save** the session (to History and a CSV in the data folder), **Discard** it, or **Keep going**. Sessions under 30 s can only be discarded. **🕘** opens History.
+
+## What's on screen
+
+- **Plan bar** (when a plan is selected): the current block with its target, a countdown, the next block, and the **plan strip**. The strip shows every block in its zone colour, striped when a block spans zones. A small marker shows a narrowed target: ↑ the top part of its zone, ↓ the bottom part, • the middle. No marker means the whole zone. The current block is outlined.
+- **Big number**: your heart rate, on a background in the current zone's colour. The session time (and the plan's total) is in the top-right corner.
+- **HR tape** under the number (or beside it, see *Visual cues*): a scale that rolls with your heart rate, with the zone colours along its edge.
+  - White brackets mark the current block's target band. When the band is off the tape, an arrow and its range (e.g. `◀ 140–150`) show at the edge.
+  - Dashed brackets fade in during the last 30 s of a block, showing the next block's band.
+  - The yellow strip marks the lowest and highest heart rate of the last few seconds (the *steady window*, 15 s by default).
+- **Hint and clues**: ✓ ON TARGET, ▼ EASE OFF or ▲ WORK HARDER, where the zones above and below start and how far away they are (e.g. `▲ Z3 at 143 (+5)`), and the estimated time to reach the next zone.
+- **Zone ladder** on the right: Z1–Z5 with their ranges. The current zone is highlighted and the target zones are outlined.
+- **Graph and stats** at the bottom: the whole session with the target band, plus average and max HR, calories and time in each zone. Plan messages appear over this area.
 
 ## Using it for different sports
 
@@ -67,7 +80,7 @@ When you choose a folder or click **Reload**, any existing `profiles.json` and `
 
 The data folder holds personal health data. If you keep it inside this repository, `.gitignore` already excludes `data/`.
 
-Session CSV columns: `timestamp, elapsed_s, session_id, profile_id, profile_name, age, max_hr_setting, zone_method, lt2_hr, plan, block, target_lo, target_hi, hr, zone, source`. `source` is where that second's heart rate came from: `Demo` or `BT: <monitor name>`, and it is empty when there was no signal.
+Session CSV columns: `timestamp, elapsed_s, session_id, profile_id, profile_name, age, max_hr_setting, zone_method, lt2_hr, plan, block, target_lo, target_hi, hr, zone, source`. `source` is where that second's heart rate came from: `Simulated` (the simulated HR monitor) or `BT: <monitor name>`, and it is empty when there was no signal.
 `timestamp` is local time with the timezone offset. `elapsed_s` counts only seconds when the session wasn't paused.
 
 ## Profiles and zones
@@ -196,7 +209,7 @@ This is an absolute target and ignores the profile. Use it for plans written for
 - The big HR panel shows **✓ ON TARGET**, **▼ EASE OFF** or **▲ WORK HARDER** against the narrowed range, and its border pulses when you're off target.
 - The voice speaks the BPM range when a narrowed block starts ("Low Z2. Zone 2, 107 to 116 beats, 6 minutes").
   After 15 s off target it nudges "Too high. Ease off" or "Too low. Work harder". It doesn't nudge in the first 20 s of a block, and not more than once every 45 s.
-- The zone ladder outlines the zones the target overlaps, and the plan strip is coloured by the target's top zone.
+- The zone ladder outlines the zones the target overlaps. The plan strip colours each block by its target zones, with ↑ / ↓ / • marking a target in the top, bottom or middle part of a zone.
 - Session CSVs record `target_lo` and `target_hi` for every second, so you can check time on target later.
 
 ### Tips
