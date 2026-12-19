@@ -18,10 +18,10 @@ There's nothing to install, no account and no server. It's one `index.html` file
 1. Open `index.html` in **Chrome** on the Mac. Web Bluetooth doesn't work in Safari or on iPhone/iPad.
    If Chrome refuses Bluetooth or folder access for a page opened as a file, serve it locally instead:
    `python3 -m http.server` in this folder, then open <http://localhost:8000>.
-2. **Connect HR monitor** pairs the strap. The strap must not be connected to another app at the same time.
+2. **Connect** pairs the strap. The strap must not be connected to another app at the same time.
    **Demo** simulates a realistic workout if you just want to try the app.
-3. Choose a **profile** and a **plan**, then press **▶ Start session**. The Space key pauses or resumes, and **F** toggles fullscreen.
-4. **■ Finish** saves the session.
+3. Choose a **profile** and a **plan**, then press **▶ Start**. The Space key pauses or resumes, and **F** toggles fullscreen.
+4. **■** (Finish) saves the session. **🕘** opens History.
 
 ## Using it for different sports
 
@@ -73,7 +73,7 @@ Each zone runs from its own start up to 1 bpm below the next zone's start. Z5 ru
 
 ## Plan editor
 
-Click **✎ Plans** in the header. You can't open it during a session.
+Click **✎** next to the plan selector. You can't open it during a session.
 
 - **Choose a plan** in the dropdown. Rename it in the name field, or use **+ New**, **⧉ Duplicate** and **Delete**.
 - **Segments** are one row each: label, duration (`m:ss` or seconds), target type and target, cadence, note and warm-up flag.

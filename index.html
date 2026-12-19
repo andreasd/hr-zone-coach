@@ -24,9 +24,25 @@
   input[type=number] { width: 80px; }
   input[type=checkbox] { width: 18px; height: 18px; vertical-align: middle; }
 
-  header { flex: none; display: flex; gap: 8px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-  header .grow { flex: 1; }
-  #status { font-size: 14px; color: var(--muted); }
+  header { flex: none; display: flex; gap: 6px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line);
+    flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
+  header > * { flex: none; }
+  header .grow { flex: 1 1 0; min-width: 0; }
+  header .sep { width: 6px; }
+  header button { padding: 7px 10px; }
+  header button.ico { width: 38px; padding: 7px 0; text-align: center; position: relative; }
+  #appTitle { margin-right: 4px; }
+  #profileSel { width: 130px; }
+  #planSel { flex: 0 1 300px; min-width: 120px; width: 300px; text-overflow: ellipsis; }
+  #warmSel { width: 132px; }
+  #warmSel.hidden { visibility: hidden; }
+  #connectBtn { width: 104px; }
+  #demoBtn { width: 66px; }
+  #startBtn { width: 92px; }
+  #dirBtn.warn::after { content: ''; position: absolute; top: 4px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: #d29922; }
+  #status { width: 150px; overflow: hidden; text-overflow: ellipsis; font-size: 14px; color: var(--muted); }
+  @media (max-width: 1250px) { #appTitle { display: none; } }
+  @media (max-width: 1080px) { #status { width: 18px; } #statusText { display: none; } #warmSel { width: 100px; } }
   #status .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #6e7681; margin-right: 6px; }
   #status.on .dot { background: #3fb950; box-shadow: 0 0 8px #3fb950; }
   #status.warn .dot { background: #d29922; }
@@ -34,15 +50,22 @@
   main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) clamp(70px, 9vw, 120px); grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; padding: 10px; min-height: 0; overflow: hidden; }
   #planBar { grid-column: 1 / span 2; grid-row: 1; display: grid; grid-template-columns: 1fr auto 1fr; gap: 4px 16px; align-items: center;
     background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 8px 14px; }
-  #pbNow { border-left: 6px solid var(--tc, #555); padding-left: 10px; }
+  #pbNow { position: relative; padding-left: 16px; }
+  #pbNow::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; border-radius: 3px; background: var(--tf, var(--tc, #555)); }
   #pbNext { text-align: right; opacity: .75; }
   .pbl { font-size: 11px; letter-spacing: .1em; color: var(--muted); }
   #pbNowName, #pbNextName { font-size: clamp(15px, 2.8vh, 26px); font-weight: 700; }
   #pbNowTarget, #pbNextTarget { font-size: clamp(12px, 1.8vh, 16px); color: var(--muted); }
   #pbCount { font-size: clamp(26px, 6.5vh, 60px); font-weight: 800; font-variant-numeric: tabular-nums; }
-  #pbStrip { grid-column: 1 / span 3; position: relative; display: flex; gap: 2px; height: 10px; }
-  #pbStrip i { border-radius: 3px; opacity: .8; }
-  #pbStrip b { position: absolute; top: -4px; bottom: -4px; width: 3px; background: #fff; border-radius: 2px; }
+  /* plan overview strip: zone colour (stripes when a block spans zones); an arrow shows which part of its zone the
+     target covers: ↓ reaches the zone bottom only, ↑ reaches the zone top only, • neither; no marker = full zone */
+  #pbStrip { grid-column: 1 / span 3; position: relative; display: flex; gap: 2px; height: 18px; margin-top: 2px; }
+  #pbStrip .blk { position: relative; border-radius: 3px; min-width: 2px; }
+  #pbStrip .blk.past { opacity: .45; }
+  #pbStrip .blk.cur { box-shadow: 0 0 0 2px #fff; z-index: 1; }
+  #pbStrip .blk { overflow: hidden; display: flex; align-items: center; justify-content: flex-start; padding-left: 4px; }
+  #pbStrip .blk em { display: flex; pointer-events: none; }
+  #pbStrip b { position: absolute; top: -4px; bottom: -4px; width: 3px; background: #fff; border-radius: 2px; box-shadow: 0 0 4px #000; z-index: 2; }
   #hint { display: none; flex-direction: column; align-items: center; text-align: center; padding: 1vh 1vw; border-radius: 14px;
     font-size: clamp(18px, min(3.6vw, 6vh), 64px); font-weight: 900; letter-spacing: .02em; line-height: 1.05; }
   #hint small { font-size: clamp(11px, .36em, 22px); font-weight: 600; letter-spacing: 0; opacity: .92; margin-top: .4vh; line-height: 1.25; }
@@ -65,11 +88,10 @@
   #hrCol { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: center; }
   #side { flex: 0 1 36%; min-width: 0; display: flex; flex-direction: column; gap: 1.2vh; justify-content: center; }
   #hrRow { display: flex; align-items: center; gap: 1vw; line-height: .9; }
-  #hr { font-size: clamp(60px, min(17vw, 36vh), 340px); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+  #tape { width: 100%; max-width: 760px; height: clamp(34px, 9vh, 76px); display: block; margin: .4vh 0 .8vh; }
+  #hr { font-size: clamp(56px, min(16vw, 30vh), 320px); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
   #hr.stale { opacity: .3; }
   #trend { font-size: clamp(24px, min(5vw, 9vh), 100px); width: 1em; text-align: center; opacity: .85; }
-  #limits { font-size: clamp(16px, min(3.4vw, 5.5vh), 56px); white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
-  #limits small { font-size: .5em; color: color-mix(in srgb, var(--text) 70%, transparent); font-weight: 500; }
   #clues { display: flex; flex-direction: column; gap: .8vh; font-size: clamp(12px, min(1.8vw, 2.8vh), 26px); font-variant-numeric: tabular-nums; }
   .clue { padding: .5vh 12px; border-radius: 10px; background: rgba(0,0,0,.28); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .clue.near { outline: 3px solid #fff; animation: pulse 1s infinite; }
@@ -136,27 +158,29 @@
 </head>
 <body>
 <header>
-  <strong>❤️ HR Zone Coach</strong>
+  <strong id="appTitle">❤️ HR Zone Coach</strong>
   <select id="profileSel" title="Profile"></select>
-  <button id="editProfileBtn" title="Edit profile">✎ Profile</button>
+  <button id="editProfileBtn" class="ico" title="Edit profile">✎</button>
+  <span class="sep"></span>
   <select id="planSel" title="Workout plan"></select>
-  <button id="planEditBtn" title="Create and edit workout plans">✎ Plans</button>
+  <button id="planEditBtn" class="ico" title="Plan editor: create and edit workout plans">✎</button>
   <select id="warmSel" title="Warm-up length">
     <option value="full">Full warm-up</option><option value="half">Half warm-up</option>
     <option value="short">2 min warm-up</option><option value="off">No warm-up</option>
   </select>
   <span class="grow"></span>
-  <span id="status"><span class="dot"></span><span id="statusText">Not connected</span></span>
-  <button id="connectBtn" class="primary">Connect HR monitor</button>
+  <span id="status" title="Not connected"><span class="dot"></span><span id="statusText">Not connected</span></span>
+  <button id="connectBtn" class="primary" title="Connect a Bluetooth heart-rate strap">Connect</button>
   <button id="demoBtn" title="Simulated heart rate for testing">Demo</button>
-  <span style="width:10px"></span>
-  <button id="startBtn" class="primary">▶ Start session</button>
-  <button id="pauseBtn" disabled>⏸ Pause</button>
-  <button id="stopBtn" class="danger" disabled>■ Finish</button>
-  <button id="histBtn">History</button>
-  <button id="dirBtn" title="Folder where finished sessions are saved as CSV">📁 Data folder</button>
-  <button id="settingsBtn" title="Cues">🔔</button>
-  <button id="fsBtn" title="Fullscreen">⛶</button>
+  <span class="sep"></span>
+  <button id="startBtn" class="primary" title="Start session (Space)">▶ Start</button>
+  <button id="pauseBtn" class="ico" title="Pause (Space)" disabled>⏸</button>
+  <button id="stopBtn" class="ico danger" title="Finish and save session" disabled>■</button>
+  <span class="sep"></span>
+  <button id="histBtn" class="ico" title="History">🕘</button>
+  <button id="dirBtn" class="ico" title="Data folder">📁</button>
+  <button id="settingsBtn" class="ico" title="Cues and sounds">🔔</button>
+  <button id="fsBtn" class="ico" title="Fullscreen (F)">⛶</button>
 </header>
 <div id="toast"></div>
 <div class="notice" id="btNotice">Web Bluetooth isn't available in this browser. Open the page in <b>Chrome</b> on your Mac. If you opened it as a file and Connect still fails, serve it locally (see README) or use Demo mode to try it out.</div>
@@ -173,7 +197,7 @@
     <div id="elapsed">00:00</div>
     <div id="hrCol">
       <div id="hrRow"><div id="trend"></div><div id="hr" class="stale">--</div></div>
-      <div id="limits">—</div>
+      <canvas id="tape"></canvas>
     </div>
     <div id="side">
       <div id="hint"></div>
@@ -487,13 +511,51 @@ function planTick() {
   if (!outSince) outSince = now;
   if (now - outSince >= 15000 && now - lastNudge > 45000) { lastNudge = now; speak(curHR > hi ? 'Too high. Ease off' : 'Too low. Work harder'); }
 }
+// Colour for a target (zone colour, or stripes when it spans zones) and a "low/mid/high Zn" description.
+function targetShade(t, b) {
+  const mid = (t.lo + t.hi) / 2, z = Math.max(1, zoneOf(mid, b));
+  const zl = b[z - 1], zh = z === 5 ? b[5] : b[z];
+  const f = Math.min(1, Math.max(0, (mid - zl) / Math.max(1, zh - zl)));
+  if (t.z[0] !== t.z[1]) {  // spans zones: diagonal stripes of each zone's colour; solid top-zone colour for single-colour uses
+    const w = 5, stops = [];
+    for (let i = t.z[0], k = 0; i <= t.z[1]; i++, k++) stops.push(`${ZONE_COLORS[i]} ${k * w}px ${(k + 1) * w}px`);
+    return { color: ZONE_COLORS[t.z[1]], text: `Z${t.z[0]}–${t.z[1]}`, fill: `repeating-linear-gradient(135deg, ${stops.join(', ')})` };
+  }
+  const color = ZONE_COLORS[z];
+  return { color, fill: color, text: `${f < 1 / 3 ? 'low' : f < 2 / 3 ? 'mid' : 'high'} Z${z}` };
+}
+// Plan overview strip: one coloured block per segment; partial-zone targets get a tick at their position in the zone.
+// Markers drawn as SVG so ↑ ↓ ↕ share one stroke weight (font glyphs differ): dark outline under a white stroke.
+const ARROW_SVG = (() => {
+  const paths = { '↑': 'M6 15V2M2 6l4-4 4 4', '↓': 'M6 1v13M2 10l4 4 4-4' };
+  const svg = inner => `<svg width="12" height="16" viewBox="0 0 12 16" fill="none" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+  const out = {};
+  for (const [k, d] of Object.entries(paths)) out[k] = svg(`<path d="${d}" stroke="#000" stroke-opacity=".7" stroke-width="4"/><path d="${d}" stroke="#fff" stroke-width="2"/>`);
+  out['•'] = svg('<circle cx="6" cy="8" r="3" fill="#fff" stroke="#000" stroke-opacity=".7" stroke-width="1.5"/>');
+  return out;
+})();
+function stripHtml(pl, p, b, curIdx) {
+  return pl.segs.map((s, i) => {
+    const t = segTarget(s, p), sh = targetShade(t, b), cls = i < curIdx ? ' past' : i === curIdx ? ' cur' : '';
+    // Arrow by which edges of its zone span the band reaches (single zone or striped multi-zone, ±1 bpm):
+    // bottom and top -> full (no marker); only top -> ↑ upper part; only bottom -> ↓ lower part; neither -> • middle
+    const TOL = 1;
+    const zs = t.z[0] === t.z[1] ? `Z${t.z[0]}` : `Z${t.z[0]}–${t.z[1]}`;
+    const zBot = b[t.z[0] - 1], zTop = t.z[1] === 5 ? b[5] : b[t.z[1]] - 1;
+    const bot = t.lo <= zBot + TOL, top = t.hi >= zTop - TOL;
+    const [arrow, text] = bot && top ? ['↕', `${zs} (full)`] : top ? ['↑', `upper ${zs}`] : bot ? ['↓', `lower ${zs}`] : ['•', `mid ${zs}`];
+    const tick = arrow === '↕' ? '' : `<em>${ARROW_SVG[arrow]}</em>`;   // full band: no marker
+    return `<div class="blk${cls}" style="flex:${s.dur};background:${sh.fill}" title="${escapeHtml(s.label)} · ${text} · ${t.lo}–${t.hi} bpm · ${fmtDur(s.dur)}">${tick}</div>`;
+  }).join('');
+}
 function renderPlan(b) {
   const pl = plan(), bar = $('planBar');
-  if (!pl.segs.length) { bar.style.display = 'none'; setHint(null); return null; }
+  if (!pl.segs.length) { bar.style.display = 'none'; setHint(null); tape.tg = null; return null; }
   bar.style.display = '';
   const total = planTotal(pl), t = session.elapsed, pos = planPos(pl, t);
   const p = profile(), desc = s => { const t = segTarget(s, p); return `${t.label} · ${t.lo}–${t.hi} bpm${s.spm ? ' · ' + cadenceText(s.spm) : ''}`; };
   const cur = pos.seg ? segTarget(pos.seg, p) : null;
+  tape.tg = cur;
   if (pos.seg) {
     const nx = pl.segs[pos.i + 1];
     $('pbNowName').textContent = pos.seg.label;
@@ -501,13 +563,13 @@ function renderPlan(b) {
     $('pbCount').textContent = fmtTime(pos.left);
     $('pbNextName').textContent = nx ? `${nx.label} · ${fmtTime(nx.dur)}` : 'Finish';
     $('pbNextTarget').textContent = nx ? desc(nx) : '';
-    $('pbNow').style.setProperty('--tc', ZONE_COLORS[cur.z[1]]);
+    const nowSh = targetShade(cur, b);
+    $('pbNow').style.setProperty('--tc', nowSh.color); $('pbNow').style.setProperty('--tf', nowSh.fill);
   } else {
     $('pbNowName').textContent = 'Plan complete ✓'; $('pbNowTarget').textContent = 'Keep going easy or press Finish';
     $('pbCount').textContent = ''; $('pbNextName').textContent = $('pbNextTarget').textContent = '';
   }
-  $('pbStrip').innerHTML = pl.segs.map(s => `<i style="flex:${s.dur};background:${ZONE_COLORS[segTarget(s, p).z[1]]}" title="${escapeHtml(s.label)}"></i>`).join('') +
-    `<b style="left:calc(${Math.min(t / total, 1) * 100}% - 1px)"></b>`;
+  $('pbStrip').innerHTML = stripHtml(pl, p, b, pos.i) + `<b style="left:calc(${Math.min(t / total, 1) * 100}% - 1px)"></b>`;
   // target hint in hero
   setHint(cur && session.active && hasSignal() ? cur : null);
   return cur ? cur.z : null;
@@ -531,7 +593,7 @@ function fillPlanSel() {
     return `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}${p.segs.length ? ` (${Math.round(planTotal(e) / 60)} min)` : ''}</option>`; }).join('');
   $('planSel').value = plan().id;
   $('warmSel').value = warmMode();
-  $('warmSel').style.display = basePlan().segs.some(isWarmup) ? '' : 'none';
+  $('warmSel').classList.toggle('hidden', !basePlan().segs.some(isWarmup));
 }
 $('planSel').onchange = e => { state.planId = e.target.value; saveState(); lastBlockIdx = -1; fillPlanSel(); render(); };
 $('warmSel').onchange = e => { state.settings.warmup = e.target.value; saveState(); lastBlockIdx = -1; fillPlanSel(); render(); };
@@ -558,7 +620,7 @@ function trendPerMin() {   // linear regression over last 15 s
 
 // ---------- Bluetooth ----------
 let device = null, manualDisconnect = false, demoTimer = null;
-function setStatus(text, cls = '') { $('statusText').textContent = text; $('status').className = cls; }
+function setStatus(text, cls = '') { $('statusText').textContent = text; $('status').title = text; $('status').className = cls; }
 async function connect() {
   if (device?.gatt?.connected) { manualDisconnect = true; device.gatt.disconnect(); return; }
   if (!navigator.bluetooth) { $('btNotice').style.display = 'block'; return; }
@@ -584,7 +646,7 @@ async function connectGatt() {
   });
   await ch.startNotifications();
   setStatus(device.name || 'HR monitor', 'on');
-  $('connectBtn').textContent = 'Disconnect';
+  $('connectBtn').textContent = 'Disconnect'; $('connectBtn').title = 'Disconnect ' + (device.name || 'HR monitor');
   try {
     const bs = await server.getPrimaryService('battery_service');
     const bc = await bs.getCharacteristic('battery_level');
@@ -592,7 +654,7 @@ async function connectGatt() {
   } catch { $('battery').textContent = ''; }
 }
 async function onDisconnected() {
-  $('connectBtn').textContent = 'Connect HR monitor';
+  $('connectBtn').textContent = 'Connect'; $('connectBtn').title = 'Connect a Bluetooth heart-rate strap';
   if (manualDisconnect) { setStatus('Disconnected'); return; }
   setStatus('Signal lost. Reconnecting…', 'warn');
   speak('Heart rate monitor disconnected');
@@ -609,7 +671,7 @@ function toggleDemo() {
   unlockAudio();
   demo.hr = demo.eff = (profile().rest || 68) + 6; demo.blk = -2; demo.err = 0; demo.t = 0;
   demoTimer = setInterval(() => onHR(demoStep()), 1000);
-  setStatus('Demo mode (simulated)', 'on'); $('demoBtn').textContent = 'Stop demo';
+  setStatus('Demo (simulated)', 'on'); $('demoBtn').textContent = 'Stop';
 }
 // Simulated athlete. Effort -> HR passes through two lags (S-shaped rise ~1 min to settle), HR drifts up slowly
 // and has beat noise. Each block starts clean, too hard (overshoot) or too soft (stays below); mid-block lapses
@@ -761,7 +823,7 @@ function sessionTick() {
 }
 function updateButtons() {
   $('startBtn').disabled = session.running;
-  $('startBtn').textContent = session.active && !session.running ? '▶ Resume' : '▶ Start session';
+  $('startBtn').textContent = session.active && !session.running ? '▶ Resume' : '▶ Start';
   $('pauseBtn').disabled = !session.running;
   $('stopBtn').disabled = !session.active;
   $('planSel').disabled = $('warmSel').disabled = $('planEditBtn').disabled = session.active;
@@ -771,6 +833,90 @@ async function requestWake() { try { wakeLock = await navigator.wakeLock?.reques
 function releaseWake() { wakeLock?.release(); wakeLock = null; }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && session.running) requestWake(); });
 
+// ---------- rolling HR tape (compass / altitude style) ----------
+// Scale scrolls under a fixed centre pointer; bottom bar shows zone colours (current zone bright);
+// target band is shaded with bracket markers, or an edge arrow when it is off-screen.
+const tape = { v: null, b: null, tg: null, last: 0 };
+const RANGE_MS = 15000;   // min/max window shown on the tape
+function drawTape(ts) {
+  requestAnimationFrame(drawTape);
+  const cv = $('tape'), dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  const dt = Math.min(200, ts - (tape.last || ts)); tape.last = ts;
+  if (!W || !H || !tape.b) return;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  const sig = hasSignal(), b = tape.b;
+  if (sig) tape.v = tape.v == null ? curHR : tape.v + (curHR - tape.v) * Math.min(1, dt / 300);   // smooth roll
+  const v = tape.v ?? b[1];
+  const span = W > 560 ? 50 : 34, k = W / span, x = bpm => W / 2 + (bpm - v) * k;
+  const lo = v - span / 2 - 1, hi = v + span / 2 + 1;
+  const z = sig ? zoneOf(curHR, b) : -1;
+  const barY = H * 0.74, r = Math.min(10, H * 0.18);
+  c.save(); c.globalAlpha = sig ? 1 : 0.35;
+  // background
+  c.beginPath(); c.roundRect(0, 0, W, H, r); c.fillStyle = 'rgba(0,0,0,.38)'; c.fill(); c.clip();
+  // zone colours: faint wash over the tape + bar at the bottom, current zone bright
+  for (let i = 0; i <= 5; i++) {
+    const zl = i === 0 ? -Infinity : b[i - 1], zh = i === 5 ? Infinity : b[i];
+    if (zh < lo || zl > hi) continue;
+    const x0 = Math.max(0, x(zl)), x1 = Math.min(W, x(zh));
+    c.fillStyle = ZONE_COLORS[i] + (i === z ? '40' : '14'); c.fillRect(x0, 0, x1 - x0, barY);
+    c.fillStyle = ZONE_COLORS[i]; c.globalAlpha = (sig ? 1 : .35) * (i === z ? 1 : .35);
+    c.fillRect(x0, barY, x1 - x0, H - barY); c.globalAlpha = sig ? 1 : .35;
+    if (i > 0 && zl > lo && zl < hi) {           // zone boundary + label in the bar
+      c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(x(zl) - 1, barY, 2, H - barY);
+      c.fillStyle = i === z ? '#000' : '#fff'; c.font = `700 ${Math.round((H - barY) * .7)}px sans-serif`; c.textAlign = 'left';
+      c.fillText('Z' + i, x(zl) + 4, H - (H - barY) * .2);
+    }
+  }
+  // target band: shaded area + brackets
+  const tg = tape.tg;
+  if (tg) {
+    const xl = x(tg.lo - .5), xh = x(tg.hi + .5);
+    if (xh > 0 && xl < W) {
+      c.fillStyle = 'rgba(255,255,255,.13)'; c.fillRect(xl, 0, xh - xl, barY);
+      c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.lineJoin = 'round';
+      const t = H * 0.16, w = Math.min(10, (xh - xl) / 3);
+      c.beginPath(); c.moveTo(xl + w, 2); c.lineTo(xl, 2); c.lineTo(xl, barY - 2); c.lineTo(xl + w, barY - 2); c.stroke();
+      c.beginPath(); c.moveTo(xh - w, 2); c.lineTo(xh, 2); c.lineTo(xh, barY - 2); c.lineTo(xh - w, barY - 2); c.stroke();
+      c.fillStyle = '#fff';
+      c.beginPath(); c.moveTo(xl, 0); c.lineTo(xl + t, 0); c.lineTo(xl, t); c.fill();
+      c.beginPath(); c.moveTo(xh, 0); c.lineTo(xh - t, 0); c.lineTo(xh, t); c.fill();
+    }
+    // off-screen: arrow at the edge pointing to the band
+    c.font = `700 ${Math.round(H * .26)}px sans-serif`; c.fillStyle = '#fff';
+    if (xh <= 0) { c.textAlign = 'left'; c.fillText(`◀ ${tg.lo}–${tg.hi}`, 6, H * .34); }
+    if (xl >= W) { c.textAlign = 'right'; c.fillText(`${tg.lo}–${tg.hi} ▶`, W - 6, H * .34); }
+  }
+  // min–max of the last 15 s: yellow window over the tick area with markers at both ends
+  if (sig) {
+    const now = Date.now(), win = live.filter(p => p.t > now - RANGE_MS).map(p => p.hr);
+    if (win.length >= 2) {
+      const mn = Math.min(...win), mx = Math.max(...win);
+      const x0 = x(mn - .5), x1 = x(mx + .5), y0 = H * .44, m = H * .13;
+      c.fillStyle = 'rgba(253,224,71,.22)'; c.fillRect(x0, y0, x1 - x0, barY - y0);
+      c.fillStyle = '#fde047';
+      c.fillRect(x0 - 1, y0, 2, barY - y0); c.fillRect(x1 - 1, y0, 2, barY - y0);
+      for (const xx of [x0, x1]) { c.beginPath(); c.moveTo(xx - m * .7, y0 - m); c.lineTo(xx + m * .7, y0 - m); c.lineTo(xx, y0); c.fill(); }
+    }
+  }
+  // ticks: every bpm, longer every 5, labels every 10
+  c.fillStyle = '#e6edf3'; c.textAlign = 'center'; c.font = `600 ${Math.round(H * .26)}px sans-serif`;
+  for (let bpm = Math.ceil(lo); bpm <= hi; bpm++) {
+    const xx = Math.round(x(bpm)) + .5, len = bpm % 10 === 0 ? H * .3 : bpm % 5 === 0 ? H * .2 : H * .1;
+    c.fillRect(xx - .5, barY - len, bpm % 5 === 0 ? 2 : 1, len);
+    if (bpm % 10 === 0) c.fillText(bpm, xx, barY - H * .36);
+  }
+  c.restore();
+  // centre pointer (fixed)
+  const cx = Math.round(W / 2);
+  c.fillStyle = '#fff'; c.shadowColor = 'rgba(0,0,0,.8)'; c.shadowBlur = 6;
+  c.fillRect(cx - 1.5, H * .08, 3, H * .84);
+  c.beginPath(); c.moveTo(cx - H * .14, 0); c.lineTo(cx + H * .14, 0); c.lineTo(cx, H * .16); c.fill();
+  c.beginPath(); c.moveTo(cx - H * .14, H); c.lineTo(cx + H * .14, H); c.lineTo(cx, H * .84); c.fill();
+  c.shadowBlur = 0;
+}
+
 // ---------- rendering ----------
 function render() {
   const p = profile(), b = zoneBounds(p), sig = hasSignal();
@@ -779,10 +925,9 @@ function render() {
   $('hr').textContent = sig ? curHR : '--';
   $('hr').classList.toggle('stale', !sig);
   if (z == null) {
-    $('limits').innerHTML = `<small>${curHR == null ? 'Waiting for heart rate' : 'No signal'}</small>`; $('clueUp').textContent = $('clueDown').textContent = '';
+    $('clueUp').textContent = $('clueDown').textContent = '';
     $('clueUp').style.display = $('clueDown').style.display = 'none'; $('trend').textContent = ''; $('eta').textContent = '';
   } else {
-    $('limits').innerHTML = z === 0 ? `&lt;Z1 · &lt; ${b[0]} <small>bpm</small>` : `Z${z} · ${b[z - 1]}–${z === 5 ? b[5] + '+' : b[z] - 1} <small>bpm</small>`;
     const up = $('clueUp'), dn = $('clueDown');
     if (z < 5) { const d = b[z] - curHR; up.style.display = ''; up.textContent = `▲ Z${z + 1} at ${b[z]} (+${d})`; up.classList.toggle('near', d <= 3); }
     else up.style.display = 'none';
@@ -793,6 +938,7 @@ function render() {
     const eta = etaInfo(curHR, b, z);
     $('eta').textContent = eta ? `${eta.dir === 'up' ? 'Reaching' : 'Dropping to'} ${eta.zone === 0 ? 'below Z1' : 'Z' + eta.zone} in ~${Math.round(eta.secs)} s` : '';
   }
+  tape.b = b;
   const tz = renderPlan(b);
   // ladder
   const lad = $('ladder'); lad.innerHTML = '';
@@ -1015,7 +1161,10 @@ function toast(msg, err = false) {
   const t = $('toast'); t.textContent = msg; t.className = 'show' + (err ? ' err' : '');
   clearTimeout(toast.h); toast.h = setTimeout(() => t.className = '', 5000);
 }
-function updateDirBtn() { $('dirBtn').textContent = dirHandle ? '📁 ' + dirHandle.name : '📁 Data folder'; }
+function updateDirBtn(needsPerm = false) {
+  $('dirBtn').title = dirHandle ? `Data folder: ${dirHandle.name}${needsPerm ? ' (click to reconnect)' : ''}` : 'Data folder: not set';
+  $('dirBtn').classList.toggle('warn', !dirHandle || needsPerm);
+}
 async function pickDir(opts = {}) {
   if (!window.showDirectoryPicker) { toast('This browser can’t write to folders. Sessions will be downloaded as CSV instead.', true); return; }
   try {
@@ -1142,7 +1291,7 @@ $('dirClose').onclick = () => $('dirDlg').close();
 kv('readonly', st => st.get('dir')).then(async h => {
   dirHandle = h || null; updateDirBtn();
   if (await hasPerm()) await syncFromDisk();
-  else if (dirHandle) $('dirBtn').textContent = '📁 ' + dirHandle.name + ' ⚠️';
+  else if (dirHandle) updateDirBtn(true);
 }).catch(() => {});
 
 // ---------- plan editor ----------
@@ -1317,6 +1466,7 @@ if (!navigator.bluetooth) $('btNotice').style.display = 'block';
 
 fillProfileSel(); fillPlanSel(); updateButtons(); render();
 setInterval(() => { sessionTick(); planTick(); cueTick(); render(); }, 1000);
+requestAnimationFrame(drawTape);
 </script>
 </body>
 </html>
