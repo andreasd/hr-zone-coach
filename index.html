@@ -278,9 +278,8 @@
   <h2>Cues</h2>
   <div class="form">
     <label>Beeps</label><div><input id="sBeep" type="checkbox"> <span class="hint">rising tone = zone up, falling tone = zone down</span></div>
-    <label>Voice</label><div><input id="sVoice" type="checkbox"> <span class="hint">says the zone you just entered</span></div>
+    <label>Voice</label><div><input id="sVoice" type="checkbox"> <span class="hint">says the zone you just entered, once the whole last 15 s (the tape's min/max markers) is inside it</span></div>
     <label>Approach alert</label><div><input id="sApproach" type="checkbox"> <span class="hint">short tick when you're about to reach the next zone</span></div>
-    <label>Zone hold</label><div><input id="sHold" type="number" min="0" max="20"> <span class="hint">seconds in the new zone before a cue sounds (prevents chatter at boundaries)</span></div>
     <label>Periodic update</label>
     <select id="sPeriodic">
       <option value="0">Off</option><option value="60">Every 1 min</option><option value="120">Every 2 min</option>
@@ -373,7 +372,7 @@ function loadState() {
   try { const s = JSON.parse(localStorage.getItem(LS_STATE)); if (s && s.profiles?.length) return s; } catch {}
   const p = defaultProfile();
   return { profiles: [p], activeId: p.id,
-    planId: 'free', settings: { beep: true, voice: true, approach: true, hold: 3, periodic: 0, vol: 0.7 } };
+    planId: 'free', settings: { beep: true, voice: true, approach: true, periodic: 0, vol: 0.7 } };
 }
 function saveState() { localStorage.setItem(LS_STATE, JSON.stringify(state)); }
 const profile = () => state.profiles.find(p => p.id === state.activeId) || state.profiles[0];
@@ -801,17 +800,24 @@ function speak(text) {
 }
 
 // ---------- cue logic (1 Hz) ----------
-let announcedZone = null, candZone = null, candSince = 0, lastApproachAt = 0, lastPeriodic = 0;
+let announcedZone = null, lastApproachAt = 0, lastPeriodic = 0;
+// The zone every reading of the last 15 s (the tape's min/max window) sits in, or null if the window spans zones or is too short
+function settledZone(b, now) {
+  const win = live.filter(x => x.t > now - RANGE_MS);
+  if (!win.length || win[0].t > now - RANGE_MS + 2000) return null;     // need ~15 s of readings
+  const hrs = win.map(x => x.hr), zlo = zoneOf(Math.min(...hrs), b), zhi = zoneOf(Math.max(...hrs), b);
+  return zlo === zhi ? zlo : null;
+}
 function cueTick() {
   if (!hasSignal()) return;
   const p = profile(), b = zoneBounds(p), z = zoneOf(curHR, b), now = Date.now();
-  if (announcedZone === null) { announcedZone = z; candZone = z; return; }
-  if (z !== candZone) { candZone = z; candSince = now; }
-  if (z !== announcedZone && now - candSince >= state.settings.hold * 1000) {
-    const up = z > announcedZone; announcedZone = z;
+  if (announcedZone === null) { announcedZone = z; return; }
+  const sz = settledZone(b, now);
+  if (sz !== null && sz !== announcedZone) {
+    const up = sz > announcedZone; announcedZone = sz;
     if (now - blockChangedAt < 8000) return;
     if (state.settings.beep) up ? beepUp() : beepDown();
-    setTimeout(() => speak(z === 0 ? 'Below zone 1' : `Zone ${z}, ${p.zones[z - 1].name}`), state.settings.beep ? 700 : 0);
+    setTimeout(() => speak(sz === 0 ? 'Below zone 1' : `Zone ${sz}, ${p.zones[sz - 1].name}`), state.settings.beep ? 700 : 0);
     $('hero').classList.remove('flash'); void $('hero').offsetWidth; $('hero').classList.add('flash');
   }
   // approach alert: predicted to cross into next zone within ~15 s
@@ -1231,12 +1237,12 @@ $('profileSel').onchange = e => { state.activeId = e.target.value; saveState(); 
 $('settingsBtn').onclick = () => {
   const s = state.settings;
   $('sBeep').checked = s.beep; $('sVoice').checked = s.voice; $('sApproach').checked = s.approach;
-  $('sHold').value = s.hold; $('sPeriodic').value = s.periodic; $('sVol').value = s.vol;
+  $('sPeriodic').value = s.periodic; $('sVol').value = s.vol;
   $('settingsDlg').showModal();
 };
 $('settingsDlg').addEventListener('input', () => {
   Object.assign(state.settings, { beep: $('sBeep').checked, voice: $('sVoice').checked, approach: $('sApproach').checked,
-    hold: Math.max(0, +$('sHold').value || 0), periodic: +$('sPeriodic').value, vol: +$('sVol').value });
+    periodic: +$('sPeriodic').value, vol: +$('sVol').value });
   saveState();
 });
 $('sTest').onclick = () => { unlockAudio(); beepUp(); setTimeout(() => speak('Zone 3, ' + profile().zones[2].name), 700); };
