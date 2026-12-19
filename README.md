@@ -75,8 +75,17 @@ Each zone runs from its own start up to 1 bpm below the next zone's start. Z5 ru
 
 **Calories** are estimated from heart rate, weight, age and sex (Keytel formula). This formula often overestimates for fit people, so each profile has an optional **calorie factor**. To set it, divide a reading you trust from the same session (e.g. a sports watch) by the app's figure. For example, 356 ÷ 466 gives 0.76.
 
-**Zone announcements** are set per profile:
+**Cues** are set per profile.
+
+*Audio cues* tab:
+- **Beeps**, **Voice** and **Volume**. Use **Test cues** to hear them before saving.
+- **Approach alert**: a short tick when you're about to reach the next zone.
+- **Periodic update**: the voice reads time, heart rate and zone every 1–10 min.
 - **Announce zones** (on by default): beep and voice when you enter a new zone.
+
+*Visual cues* tab:
+- **Linked bands** (on by default): at a block change the band quickly opens toward the new block (4× the ramp rate), and its far edge slides after you: going up, the bottom edge rises at **up** 20 bpm/min; going down, the top edge falls at **down** 30 bpm/min (both adjustable). A heart rate that gets there faster than that is never flagged. The graph's dashed lines become one continuous line. The tape markers, the EASE OFF / WORK HARDER hint, the voice nudges and the session CSV's `target_lo`/`target_hi` all follow the sliding band, so a big drop into a cool-down doesn't show you as "too high" while your heart rate is still coming down.
+- **Next block** (on by default): during the last 30 s of a block, the next block's band fades in on the HR tape as dashed brackets.
 - **Steady window** (15 s by default): the yellow min/max markers on the HR tape show the lowest and highest heart rate in this window. A zone change is announced only when the whole window sits inside the new zone, so riding a zone border doesn't trigger constant announcements. Shorter windows announce sooner. `0` turns the markers off and announces every zone change at once.
 
 ## Plan editor

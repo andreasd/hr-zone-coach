@@ -132,8 +132,13 @@
   dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 16px; padding: 20px; max-width: 760px; width: 92vw; }
   dialog::backdrop { background: rgba(0,0,0,.6); }
   dialog h2 { margin: 0 0 14px; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
+  .tabs button { background: none; border: none; border-bottom: 2px solid transparent; border-radius: 0; padding: 8px 14px; color: var(--muted); font-weight: 600; margin-bottom: -1px; }
+  .tabs button.on { color: var(--text); border-bottom-color: #3b82f6; }
+  .tabpane { display: none; min-height: 330px; }
+  .tabpane.on { display: block; }
   .form { display: grid; grid-template-columns: 150px 1fr; gap: 10px 14px; align-items: center; }
-  .form .hint { color: var(--muted); font-size: 13px; }
+  .form .hint, p.hint { color: var(--muted); font-size: 13px; }
   .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
   .actions .grow { flex: 1; }
   #planDlg { max-width: 1240px; width: 96vw; }
@@ -191,7 +196,6 @@
   <span class="sep"></span>
   <button id="histBtn" class="ico" title="History">🕘</button>
   <button id="dirBtn" class="ico" title="Data folder">📁</button>
-  <button id="settingsBtn" class="ico" title="Cues and sounds">🔔</button>
   <button id="fsBtn" class="ico" title="Fullscreen (F)">⛶</button>
 </header>
 <div id="toast"></div>
@@ -231,14 +235,17 @@
 <!-- Profile dialog -->
 <dialog id="profileDlg">
   <h2>Profile</h2>
-  <div class="form">
+  <div class="tabs" id="pTabs">
+    <button data-tab="basics" class="on">Basics</button><button data-tab="zones">HR zones</button><button data-tab="audio">Audio cues</button><button data-tab="visual">Visual cues</button>
+  </div>
+  <div class="tabpane on" data-pane="basics"><div class="form">
     <label>Name</label><input id="pName" type="text">
     <label>Date of birth</label><div><input id="pDob" type="date"> <span class="hint" id="pAgeOut"></span></div>
     <label>Sex</label><select id="pSex"><option value="m">Male</option><option value="f">Female</option></select>
     <label>Weight</label><div><input id="pWeight" type="number" min="30" max="200" step="0.5"> <span class="hint">kg. Used for calorie estimates</span></div>
     <label>Calorie factor</label><div><input id="pKcal" type="number" min="0.3" max="2" step="0.01" placeholder="1.00"> <span class="hint">multiplies the heart-rate calorie estimate. To calibrate, divide a trusted reading (e.g. a sports watch) by the app's figure for the same session</span></div>
-    <label>Steady window</label><div><input id="pWin" type="number" min="0" max="60" step="1" placeholder="15"> <span class="hint">seconds. Yellow min/max markers on the tape. A zone change is announced only when the whole window is inside the new zone. 0 = off (no markers, announce at once)</span></div>
-    <label>Announce zones</label><div><label><input id="pAnnounce" type="checkbox"> beep and voice when you enter a new zone</label></div>
+  </div></div>
+  <div class="tabpane" data-pane="zones"><div class="form">
     <label>Max HR</label><div><input id="pMax" type="number" min="120" max="230"> <label><input id="pMaxAuto" type="checkbox"> auto (220 − age)</label></div>
     <label>Resting HR</label><div><input id="pRest" type="number" min="30" max="100" placeholder="opt."> <span class="hint">optional. Needed for the HR-reserve method</span></div>
     <label>LT2 HR</label><div><input id="pLt2" type="number" min="90" max="220" placeholder="opt."> <span class="hint">lactate threshold 2 / anaerobic threshold. Needed for the LT2 method</span></div>
@@ -252,7 +259,27 @@
   <table class="zt">
     <thead><tr><th>Zone</th><th>Name</th><th>From %</th><th>BPM range</th></tr></thead>
     <tbody id="zoneRows"></tbody>
-  </table>
+  </table></div>
+  <div class="tabpane" data-pane="audio"><div class="form">
+    <label>Beeps</label><div><label><input id="sBeep" type="checkbox"> rising tone = zone up, falling tone = zone down; also block countdowns and message chimes</label></div>
+    <label>Voice</label><div><label><input id="sVoice" type="checkbox"> spoken zone changes, block announcements and updates</label></div>
+    <label>Volume</label><div><input id="sVol" type="range" min="0" max="1" step="0.05"> <button id="sTest" type="button">Test cues</button></div>
+    <label>Approach alert</label><div><label><input id="sApproach" type="checkbox"> short tick when you're about to reach the next zone</label></div>
+    <label>Periodic update</label>
+    <div><select id="sPeriodic">
+      <option value="0">Off</option><option value="60">Every 1 min</option><option value="120">Every 2 min</option>
+      <option value="300">Every 5 min</option><option value="600">Every 10 min</option>
+    </select></div>
+    <label>Announce zones</label><div><label><input id="pAnnounce" type="checkbox"> beep and voice when you enter a new zone, once the whole steady window (Visual cues tab) is inside it</label></div>
+  </div></div>
+  <div class="tabpane" data-pane="visual"><div class="form">
+    <label>Linked bands</label><div><label><input id="pLink" type="checkbox"> at a block change, the band quickly opens towards the new block and its far edge slides after you</label>
+      <div style="margin-top:6px">up <input id="pRampUp" type="number" min="5" max="120" step="1" placeholder="20" style="width:60px"> bpm/min, down <input id="pRampDown" type="number" min="5" max="120" step="1" placeholder="30" style="width:60px"> bpm/min
+      <span class="hint">how fast the edge that holds you back moves: bottom edge when going up, top edge when going down. Used by the graph, the tape markers, the hints and the CSV targets</span></div></div>
+    <label>Next block</label><div><label><input id="pNext" type="checkbox"> preview the next block's band on the HR tape (dashed, fading in) during the last 30 s of a block</label></div>
+    <label>Steady window</label><div><input id="pWin" type="number" min="0" max="60" step="1" placeholder="15"> <span class="hint">seconds. Yellow min/max markers on the HR tape show the lowest and highest HR in this window. Zone changes are announced only once the whole window is inside the new zone. 0 = off (no markers, announce at once)</span></div>
+  </div>
+  </div>
   <div class="actions">
     <button id="pDelete" class="danger">Delete</button>
     <button id="pNew">+ New profile</button>
@@ -276,21 +303,6 @@
 </dialog>
 
 <!-- Settings dialog -->
-<dialog id="settingsDlg">
-  <h2>Cues</h2>
-  <div class="form">
-    <label>Beeps</label><div><input id="sBeep" type="checkbox"> <span class="hint">rising tone = zone up, falling tone = zone down</span></div>
-    <label>Voice</label><div><input id="sVoice" type="checkbox"> <span class="hint">says the zone you just entered, once the whole last 15 s (the tape's min/max markers) is inside it</span></div>
-    <label>Approach alert</label><div><input id="sApproach" type="checkbox"> <span class="hint">short tick when you're about to reach the next zone</span></div>
-    <label>Periodic update</label>
-    <select id="sPeriodic">
-      <option value="0">Off</option><option value="60">Every 1 min</option><option value="120">Every 2 min</option>
-      <option value="300">Every 5 min</option><option value="600">Every 10 min</option>
-    </select>
-    <label>Volume</label><input id="sVol" type="range" min="0" max="1" step="0.05">
-  </div>
-  <div class="actions"><button id="sTest">Test cues</button><span class="grow"></span><button id="sClose" class="primary">Done</button></div>
-</dialog>
 
 <!-- Plan editor dialog -->
 <dialog id="planDlg">
@@ -544,10 +556,10 @@ let lastBlockIdx = -1, blockChangedAt = 0, outSince = 0, lastNudge = 0;
 function planTick() {
   const pl = plan(); if (!pl.segs.length || !session.running) return;
   const t = session.elapsed, pos = planPos(pl, t), now = Date.now();
-  if (pos.seg && pos.left <= 3 && state.settings.beep) tick();
+  if (pos.seg && pos.left <= 3 && cues().beep) tick();
   if (pos.i !== lastBlockIdx) {
     lastBlockIdx = pos.i; blockChangedAt = now; outSince = 0;
-    if (t > 0 && state.settings.beep) tone(1200, 0, .4);
+    if (t > 0 && cues().beep) tone(1200, 0, .4);
     if (!pos.seg) { speak('Plan complete. Well done! Keep going easy, or press finish.'); return; }
     const s = pos.seg, tg = segTarget(s, profile());
     speak(`${s.label}. ${tg.z[0] === tg.z[1] ? 'Zone ' + tg.z[0] : 'Zone ' + tg.z[0] + ' to ' + tg.z[1]}` +
@@ -557,7 +569,7 @@ function planTick() {
   }
   // nudge when out of target for a while (not right after a block change)
   if (!pos.seg || !hasSignal() || now - blockChangedAt < 20000) { outSince = 0; return; }
-  const { lo, hi } = segTarget(pos.seg, profile());
+  const { lo, hi } = effTarget(pl, profile(), t);
   if (curHR >= lo && curHR <= hi) { outSince = 0; return; }
   if (!outSince) outSince = now;
   if (now - outSince >= 15000 && now - lastNudge > 45000) { lastNudge = now; speak(curHR > hi ? 'Too high. Ease off' : 'Too low. Work harder'); }
@@ -605,11 +617,11 @@ function renderPlan(b) {
   bar.style.display = '';
   const total = planTotal(pl), t = session.elapsed, pos = planPos(pl, t);
   const p = profile(), desc = s => { const t = segTarget(s, p); return `${t.label} · ${t.lo}–${t.hi} bpm${s.spm ? ' · ' + cadenceText(s.spm) : ''}`; };
-  const cur = pos.seg ? segTarget(pos.seg, p) : null;
+  const cur = pos.seg ? effTarget(pl, p, t) : null;
   tape.tg = cur;
   // next block's band, shown on the tape during the last NEXT_LEAD s of this block (skipped if it is the same band)
-  const nxs = pos.seg && pos.left <= NEXT_LEAD ? pl.segs[pos.i + 1] : null, nxt = nxs ? segTarget(nxs, p) : null;
-  tape.nx = nxt && (nxt.lo !== cur.lo || nxt.hi !== cur.hi) ? { lo: nxt.lo, hi: nxt.hi, left: pos.left } : null;
+  const nxs = pos.seg && pos.left <= NEXT_LEAD && p.showNext !== false ? pl.segs[pos.i + 1] : null, nxt = nxs ? segTarget(nxs, p) : null;
+  tape.nx = nxt && (nxt.lo !== cur.nomLo || nxt.hi !== cur.nomHi) ? { lo: nxt.lo, hi: nxt.hi, left: pos.left } : null;
   $('pbSkip').classList.toggle('on', !!pos.seg && session.running);
   if (pos.seg) {
     const nx = pl.segs[pos.i + 1];
@@ -783,13 +795,18 @@ function stopDemo() {
 }
 
 // ---------- audio & voice ----------
+// Cue settings live in the profile (p.cues); profiles saved before that fall back to the old app-wide settings
+const CUE_DEFAULTS = { beep: true, voice: true, approach: true, periodic: 0, vol: 0.7 };
+let cueTest = null;           // profile dialog's Test button: values not saved yet
+const cueOf = p => { const o = { ...CUE_DEFAULTS }; for (const k in o) { if (state.settings[k] != null) o[k] = state.settings[k]; if (p?.cues?.[k] != null) o[k] = p.cues[k]; } return o; };
+const cues = () => cueTest || cueOf(profile());
 let actx = null;
 function unlockAudio() { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); }
 function tone(freq, start, dur, vol = 1) {
   if (!actx) return;
   const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + start;
   o.type = 'sine'; o.frequency.value = freq;
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(state.settings.vol * vol, t + 0.02);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(cues().vol * vol, t + 0.02);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur + 0.05);
 }
@@ -797,9 +814,9 @@ function beepUp() { tone(660, 0, .18); tone(880, .2, .18); tone(1100, .4, .3); }
 function beepDown() { tone(880, 0, .18); tone(660, .2, .18); tone(440, .4, .3); }
 function tick() { tone(1500, 0, .06, .5); }
 function speak(text) {
-  if (!state.settings.voice || !window.speechSynthesis) return;
+  if (!cues().voice || !window.speechSynthesis) return;
   speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text); u.volume = state.settings.vol; u.rate = 1.05;
+  const u = new SpeechSynthesisUtterance(text); u.volume = cues().vol; u.rate = 1.05;
   if (/[а-яё]/i.test(text)) u.lang = 'ru-RU';
   speechSynthesis.speak(u);
 }
@@ -824,17 +841,17 @@ function cueTick() {
     const up = sz > announcedZone; announcedZone = sz;
     if (now - blockChangedAt >= 8000) {        // a block change just announced itself
       if (p.announceZones !== false) {
-        if (state.settings.beep) up ? beepUp() : beepDown();
-        setTimeout(() => speak(sz === 0 ? 'Below zone 1' : `Zone ${sz}, ${p.zones[sz - 1].name}`), state.settings.beep ? 700 : 0);
+        if (cues().beep) up ? beepUp() : beepDown();
+        setTimeout(() => speak(sz === 0 ? 'Below zone 1' : `Zone ${sz}, ${p.zones[sz - 1].name}`), cues().beep ? 700 : 0);
       }
       $('hero').classList.remove('flash'); void $('hero').offsetWidth; $('hero').classList.add('flash');
     }
   }
   // approach alert: predicted to cross into next zone within ~15 s
   const eta = etaInfo(curHR, b, z);
-  if (state.settings.approach && eta && eta.secs <= 15 && now - lastApproachAt > 30000) { lastApproachAt = now; tick(); }
+  if (cues().approach && eta && eta.secs <= 15 && now - lastApproachAt > 30000) { lastApproachAt = now; tick(); }
   // periodic voice update during session
-  const per = +state.settings.periodic;
+  const per = +cues().periodic;
   if (per && session.running && session.elapsed - lastPeriodic >= per) {
     lastPeriodic = session.elapsed;
     speak(`${Math.floor(session.elapsed / 60)} minutes. Heart rate ${curHR}, ${z === 0 ? 'below zone 1' : 'zone ' + z}`);
@@ -911,10 +928,19 @@ function compressBand(blk) {
   blk.forEach((k, i) => {
     if (!k || k.lo == null) return;
     const last = out[out.length - 1];
-    if (last && last.e === i && last.lo === k.lo && last.hi === k.hi && last.label === k.label) last.e = i + 1;
-    else out.push({ s: i, e: i + 1, lo: k.lo, hi: k.hi, label: k.label });
+    if (last && last.e === i && last.bi === k.i && last.label === k.label) { last.e = i + 1; last.v.push(k); }
+    else out.push({ s: i, e: i + 1, bi: k.i, label: k.label, v: [k] });
   });
-  return out.length ? out : null;
+  // a linked transition becomes lo0/hi0 + time to settle (same shape as planBand)
+  return out.length ? out.map(r => {
+    const o = { s: r.s, e: r.e, label: r.label, lo: r.v[r.v.length - 1].lo, hi: r.v[r.v.length - 1].hi };
+    for (const k of ['lo', 'hi']) {
+      if (r.v[0][k] === o[k]) continue;
+      let j = r.v.length - 1; while (j > 0 && r.v[j - 1][k] === o[k]) j--;
+      o[k + '0'] = r.v[0][k]; o['t' + k] = j;
+    }
+    return o;
+  }) : null;
 }
 function kcalPerMin(hr, p) {  // Keytel et al. 2005
   const k = p.sex === 'f' ? (-20.4022 + 0.4472 * hr - 0.1263 * p.weight + 0.074 * ageOf(p))
@@ -927,7 +953,7 @@ function sessionTick() {
   if (!session.running) return;
   session.elapsed++; session.hr.push(v); session.ts.push(Date.now()); session.src.push(v ? curSrc : null);
   const pl = plan(), pos = pl.segs.length ? planPos(pl, session.elapsed - 1) : null;
-  if (pos?.seg) { const { lo, hi } = segTarget(pos.seg, profile()); session.blk.push({ label: pos.seg.label, lo, hi }); }
+  if (pos?.seg) { const { lo, hi } = effTarget(pl, profile(), session.elapsed - 1); session.blk.push({ i: pos.i, label: pos.seg.label, lo, hi }); }
   else session.blk.push(pos ? { label: 'after plan' } : null);
   if (v) { const p = profile(); session.zoneSecs[zoneOf(v, zoneBounds(p))]++; session.kcal += kcalPerMin(v, p) / 60; }
 }
@@ -1050,7 +1076,7 @@ function msgTick() {          // chime (and optional speech) when a message firs
   for (const a of activeMessages()) {
     if (session.msgDone.has(a.key)) continue;
     session.msgDone.add(a.key);
-    if (state.settings.beep) { tone(990, 0, .15); tone(1320, .18, .25); }
+    if (cues().beep) { tone(990, 0, .15); tone(1320, .18, .25); }
     if (a.m.speak) setTimeout(() => speak(a.m.text), 500);
   }
 }
@@ -1125,7 +1151,7 @@ function drawChart(cv, data, b, opts = {}) {
   if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
   const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
   const L = 34, R = 6, T = band ? 16 : 6, B = 18, pw = W - L - R, ph = H - T - B;
-  const vals = data.filter(v => v), bv = band ? band.flatMap(x => [x.lo, x.hi]) : [];
+  const vals = data.filter(v => v), bv = band ? band.flatMap(x => [x.lo, x.hi, x.lo0 ?? x.lo, x.hi0 ?? x.hi]) : [];
   const lo = Math.min(b[0] - 15, ...vals, ...bv) - 2, hi = Math.max(b[5] + 3, ...vals, ...bv) + 2;
   const y = v => T + ph - (v - lo) / (hi - lo) * ph;
   c.font = '10px sans-serif';
@@ -1140,19 +1166,31 @@ function drawChart(cv, data, b, opts = {}) {
   // target band: where HR should stay
   const tgtAt = [];
   if (band) {
+    // edge as points: block start, end of its transition, block end (straight lines between)
+    const pts = (seg, k) => { const e = Math.min(seg.e, n - 1), ts = [seg.s, Math.min(e, seg.s + (seg['t' + k] || 0)), e];
+      return ts.map(t => [x(t), y(edgeAt(seg, k, t))]); };
+    const linked = band.some(sg => sg.lo0 != null || sg.hi0 != null);
+    c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1.5; c.setLineDash([5, 4]);
+    if (linked) {         // one continuous dashed line per edge, so a transition is drawn as a slope
+      for (const k of ['hi', 'lo']) { c.beginPath(); band.forEach((sg, j) => pts(sg, k).forEach(([px, py], m) => j || m ? c.lineTo(px, py) : c.moveTo(px, py))); c.stroke(); }
+    }
+    c.setLineDash([]);
     for (const seg of band) {
-      const x0 = x(seg.s), x1 = x(Math.min(seg.e, n - 1));
-      c.fillStyle = 'rgba(255,255,255,.16)'; c.fillRect(x0, y(seg.hi), x1 - x0, y(seg.lo) - y(seg.hi));
-      c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1.5; c.setLineDash([5, 4]);
-      c.beginPath(); c.moveTo(x0, y(seg.hi)); c.lineTo(x1, y(seg.hi)); c.moveTo(x0, y(seg.lo)); c.lineTo(x1, y(seg.lo)); c.stroke();
-      c.setLineDash([]);
+      const x0 = x(seg.s), x1 = x(Math.min(seg.e, n - 1)), ph_ = pts(seg, 'hi'), pl_ = pts(seg, 'lo');
+      c.fillStyle = 'rgba(255,255,255,.16)'; c.beginPath();
+      ph_.forEach(([px, py], m) => m ? c.lineTo(px, py) : c.moveTo(px, py)); pl_.reverse().forEach(([px, py]) => c.lineTo(px, py)); c.fill();
+      if (!linked) {
+        c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1.5; c.setLineDash([5, 4]);
+        c.beginPath(); c.moveTo(x0, y(seg.hi)); c.lineTo(x1, y(seg.hi)); c.moveTo(x0, y(seg.lo)); c.lineTo(x1, y(seg.lo)); c.stroke();
+        c.setLineDash([]);
+      }
       if (seg.s > 0) { c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x0, T); c.lineTo(x0, T + ph); c.stroke(); }
       if (seg.label && x1 - x0 > 36) {
         c.fillStyle = '#c9d1d9'; c.textAlign = 'left';
         let t = seg.label; while (t.length > 1 && c.measureText(t).width > x1 - x0 - 6) t = t.slice(0, -1);
         c.fillText(t === seg.label ? t : t.slice(0, -1) + '…', x0 + 3, T - 5);
       }
-      for (let i = seg.s; i < seg.e; i++) tgtAt[i] = seg;
+      for (let i = seg.s; i < seg.e; i++) tgtAt[i] = { lo: Math.round(edgeAt(seg, 'lo', i)), hi: Math.round(edgeAt(seg, 'hi', i)) };
     }
   }
   // HR line, coloured by on / above / below target
@@ -1171,9 +1209,39 @@ function drawChart(cv, data, b, opts = {}) {
   if (idle) { c.textAlign = 'left'; c.fillText('last 10 min (start a session to record)', L + 6, T + 12); }
   else if (band && !data.length) { c.textAlign = 'left'; c.fillStyle = '#c9d1d9'; c.fillText('plan preview: keep HR inside the dashed band', L + 6, T + ph - 6); }
 }
+// Plan as band runs [{ s, e, lo, hi, label, lo0?, hi0?, tlo?, thi? }]. With linked transitions (profile setting, on by default)
+// the edge HR has to catch up with starts where the previous block's edge ended and slides at the profile's ramp rate
+// (lower edge up at "up" bpm/min, upper edge down at "down"); an edge that widens the band moves at once;
+// lo0/hi0 = edge at the block start, tlo/thi = seconds into the block until it reaches lo/hi.
+const OPEN_FACTOR = 4;   // the band's opening edge moves this many times faster than the ramp
+const rampOf = p => ({ on: p.linkBands !== false, up: p.rampUp || 20, down: p.rampDown || 30 });   // bpm per minute
 function planBand(pl, p) {
-  let t = 0;
-  return pl.segs.map(sg => { const tg = segTarget(sg, p), r = { s: t, e: t + sg.dur, lo: tg.lo, hi: tg.hi, label: sg.label }; t += sg.dur; return r; });
+  const rp = rampOf(p); let t = 0, plo = null, phi = null;
+  return pl.segs.map(sg => {
+    const tg = segTarget(sg, p), r = { s: t, e: t + sg.dur, lo: tg.lo, hi: tg.hi, label: sg.label };
+    if (rp.on && plo != null) {
+      for (const [k, prev] of [['lo', plo], ['hi', phi]]) {
+        // the edge HR has to catch up with (lo going up, hi going down) slides at the ramp rate; the edge that opens the band
+        // moves 4× faster (a short slope, not a cliff), so getting there faster than the ramp is not flagged
+        if (prev === r[k]) continue;
+        const up = r[k] > prev, trailing = k === 'lo' ? up : !up, rate = (up ? rp.up : rp.down) * (trailing ? 1 : OPEN_FACTOR);
+        r[k + '0'] = prev; r['t' + k] = Math.abs(r[k] - prev) / rate * 60;
+      }
+    }
+    plo = edgeAt(r, 'lo', r.e); phi = edgeAt(r, 'hi', r.e); t += sg.dur; return r;
+  });
+}
+// value of a band edge ('lo' | 'hi') at time t (seconds from the session start)
+function edgeAt(r, k, t) {
+  const v0 = r[k + '0'], tr = r['t' + k];
+  if (v0 == null || !tr || t - r.s >= tr) return r[k];
+  return v0 + (r[k] - v0) * Math.max(0, t - r.s) / tr;
+}
+// effective target at elapsed second t: the block's target with lo/hi following the linked band
+function effTarget(pl, p, t) {
+  const pos = planPos(pl, t); if (!pos.seg) return null;
+  const tg = segTarget(pos.seg, p), r = planBand(pl, p)[pos.i];
+  return { ...tg, lo: Math.round(edgeAt(r, 'lo', t)), hi: Math.round(edgeAt(r, 'hi', t)), nomLo: tg.lo, nomHi: tg.hi };
 }
 
 // ---------- profile dialog ----------
@@ -1187,18 +1255,23 @@ function openProfile(p) {
   draft = JSON.parse(JSON.stringify(p));
   $('pName').value = draft.name; $('pDob').value = draft.dob || ''; $('pDob').max = new Date().toISOString().slice(0, 10); $('pSex').value = draft.sex; $('pWeight').value = draft.weight;
   $('pMaxAuto').checked = draft.maxAuto; $('pMax').value = maxHR(draft); $('pRest').value = draft.rest ?? ''; $('pLt2').value = draft.lt2 ?? ''; $('pKcal').value = draft.kcalFactor ?? '';
-  $('pWin').value = draft.steadyWindow ?? 15; $('pAnnounce').checked = draft.announceZones !== false;
+  $('pWin').value = draft.steadyWindow ?? 15; $('pAnnounce').checked = draft.announceZones !== false; $('pNext').checked = draft.showNext !== false;
+  $('pLink').checked = draft.linkBands !== false; $('pRampUp').value = draft.rampUp || 20; $('pRampDown').value = draft.rampDown || 30;
+  { const q = cueOf(draft); $('sBeep').checked = q.beep; $('sVoice').checked = q.voice; $('sApproach').checked = q.approach; $('sPeriodic').value = q.periodic; $('sVol').value = q.vol; }
   $('pMethod').value = draft.method;
   $('pDelete').disabled = state.profiles.length < 2 || !state.profiles.some(x => x.id === draft.id);
-  renderZoneRows(); $('profileDlg').showModal(); updateZoneRanges();
+  renderZoneRows(); showProfileTab('basics'); $('profileDlg').showModal(); updateZoneRanges();
 }
 function readDraft() {
   draft.name = $('pName').value.trim() || 'Profile'; draft.dob = $('pDob').value || null;
   $('pAgeOut').textContent = draft.dob ? `age ${ageOf(draft)}` : `required (age ${ageOf(draft)} used until set)`; draft.sex = $('pSex').value;
   draft.weight = +$('pWeight').value || 75; draft.maxAuto = $('pMaxAuto').checked;
   { const f = +$('pKcal').value; if (f > 0) draft.kcalFactor = Math.round(f * 100) / 100; else delete draft.kcalFactor; }
-  { const w = $('pWin').value.trim(); draft.steadyWindow = w === '' ? 15 : Math.max(0, Math.min(60, Math.round(+w) || 0)); }
-  draft.announceZones = $('pAnnounce').checked;
+  { const w = String($('pWin').value).trim(); draft.steadyWindow = w === '' ? 15 : Math.max(0, Math.min(60, Math.round(+w) || 0)); }
+  draft.announceZones = $('pAnnounce').checked; draft.showNext = $('pNext').checked;
+  draft.linkBands = $('pLink').checked; draft.rampUp = Math.max(5, Math.min(120, +$('pRampUp').value || 20)); draft.rampDown = Math.max(5, Math.min(120, +$('pRampDown').value || 30));
+  $('pRampUp').disabled = $('pRampDown').disabled = !draft.linkBands;
+  draft.cues = { beep: $('sBeep').checked, voice: $('sVoice').checked, approach: $('sApproach').checked, periodic: +$('sPeriodic').value, vol: +$('sVol').value };
   draft.max = +$('pMax').value || 220 - ageOf(draft); draft.rest = +$('pRest').value || null; draft.lt2 = +$('pLt2').value || null; draft.method = $('pMethod').value;
   if (draft.maxAuto) $('pMax').value = 220 - ageOf(draft);
   $('pMax').disabled = draft.maxAuto;
@@ -1222,13 +1295,19 @@ function updateZoneRanges() {
 }
 $('profileDlg').addEventListener('input', updateZoneRanges);
 $('profileDlg').addEventListener('change', updateZoneRanges);
+function showProfileTab(name) {
+  document.querySelectorAll('#pTabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+  document.querySelectorAll('#profileDlg .tabpane').forEach(p => p.classList.toggle('on', p.dataset.pane === name));
+}
+$('pTabs').addEventListener('click', e => { if (e.target.dataset.tab) showProfileTab(e.target.dataset.tab); });
+const focusField = id => { showProfileTab($(id).closest('.tabpane').dataset.pane); $(id).focus(); };
 $('pSave').onclick = () => {
   readDraft();
-  if (!draft.dob || ageOf(draft) < 5 || ageOf(draft) > 110) { alert('Please enter a valid date of birth.'); $('pDob').focus(); return; }
-  if (draft.method === 'lt2' && !draft.lt2) { alert('Enter your LT2 heart rate to use the LT2 method.'); $('pLt2').focus(); return; }
-  if (draft.method === 'hrr' && !draft.rest) { alert('Enter your resting heart rate to use the HR-reserve method.'); $('pRest').focus(); return; }
+  if (!draft.dob || ageOf(draft) < 5 || ageOf(draft) > 110) { alert('Please enter a valid date of birth.'); focusField('pDob'); return; }
+  if (draft.method === 'lt2' && !draft.lt2) { alert('Enter your LT2 heart rate to use the LT2 method.'); focusField('pLt2'); return; }
+  if (draft.method === 'hrr' && !draft.rest) { alert('Enter your resting heart rate to use the HR-reserve method.'); focusField('pRest'); return; }
   const f = draft.zones.map(z => z.from);
-  if (f.some((v, i) => i && v <= f[i - 1])) { alert('Zone "From %" values must increase from Z1 to Z5.'); return; }
+  if (f.some((v, i) => i && v <= f[i - 1])) { showProfileTab('zones'); alert('Zone "From %" values must increase from Z1 to Z5.'); return; }
   const i = state.profiles.findIndex(p => p.id === draft.id);
   if (i >= 0) state.profiles[i] = draft; else state.profiles.push(draft);
   state.activeId = draft.id; saveState(); persistProfilesOnSave(); fillProfileSel(); announcedZone = null; $('profileDlg').close(); render();
@@ -1253,19 +1332,10 @@ $('editProfileBtn').onclick = () => openProfile(profile());
 $('profileSel').onchange = e => { state.activeId = e.target.value; saveState(); saveProfilesToDisk(); announcedZone = null; render(); };
 
 // ---------- settings dialog ----------
-$('settingsBtn').onclick = () => {
-  const s = state.settings;
-  $('sBeep').checked = s.beep; $('sVoice').checked = s.voice; $('sApproach').checked = s.approach;
-  $('sPeriodic').value = s.periodic; $('sVol').value = s.vol;
-  $('settingsDlg').showModal();
+$('sTest').onclick = () => {          // test with the values in the dialog, before saving
+  readDraft(); unlockAudio(); cueTest = draft.cues;
+  beepUp(); setTimeout(() => { speak('Zone 3, ' + draft.zones[2].name); cueTest = null; }, 700);
 };
-$('settingsDlg').addEventListener('input', () => {
-  Object.assign(state.settings, { beep: $('sBeep').checked, voice: $('sVoice').checked, approach: $('sApproach').checked,
-    periodic: +$('sPeriodic').value, vol: +$('sVol').value });
-  saveState();
-});
-$('sTest').onclick = () => { unlockAudio(); beepUp(); setTimeout(() => speak('Zone 3, ' + profile().zones[2].name), 700); };
-$('sClose').onclick = () => $('settingsDlg').close();
 
 // ---------- history dialog ----------
 function loadSessions() { try { return JSON.parse(localStorage.getItem(LS_SESS)) || []; } catch { return []; } }
