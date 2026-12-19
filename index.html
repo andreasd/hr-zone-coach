@@ -1214,7 +1214,7 @@ function drawChart(cv, data, b, opts = {}) {
 // (lower edge up at "up" bpm/min, upper edge down at "down"); an edge that widens the band moves at once;
 // lo0/hi0 = edge at the block start, tlo/thi = seconds into the block until it reaches lo/hi.
 const OPEN_FACTOR = 4;   // the band's opening edge moves this many times faster than the ramp
-const rampOf = p => ({ on: p.linkBands !== false, up: p.rampUp || 20, down: p.rampDown || 30 });   // bpm per minute
+const rampOf = p => ({ on: p.linkBands === true, up: p.rampUp || 20, down: p.rampDown || 30 });   // bpm per minute
 function planBand(pl, p) {
   const rp = rampOf(p); let t = 0, plo = null, phi = null;
   return pl.segs.map(sg => {
@@ -1256,7 +1256,7 @@ function openProfile(p) {
   $('pName').value = draft.name; $('pDob').value = draft.dob || ''; $('pDob').max = new Date().toISOString().slice(0, 10); $('pSex').value = draft.sex; $('pWeight').value = draft.weight;
   $('pMaxAuto').checked = draft.maxAuto; $('pMax').value = maxHR(draft); $('pRest').value = draft.rest ?? ''; $('pLt2').value = draft.lt2 ?? ''; $('pKcal').value = draft.kcalFactor ?? '';
   $('pWin').value = draft.steadyWindow ?? 15; $('pAnnounce').checked = draft.announceZones !== false; $('pNext').checked = draft.showNext !== false;
-  $('pLink').checked = draft.linkBands !== false; $('pRampUp').value = draft.rampUp || 20; $('pRampDown').value = draft.rampDown || 30;
+  $('pLink').checked = draft.linkBands === true; $('pRampUp').value = draft.rampUp || 20; $('pRampDown').value = draft.rampDown || 30;
   { const q = cueOf(draft); $('sBeep').checked = q.beep; $('sVoice').checked = q.voice; $('sApproach').checked = q.approach; $('sPeriodic').value = q.periodic; $('sVol').value = q.vol; }
   $('pMethod').value = draft.method;
   $('pDelete').disabled = state.profiles.length < 2 || !state.profiles.some(x => x.id === draft.id);
