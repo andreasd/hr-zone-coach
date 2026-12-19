@@ -465,6 +465,8 @@
 </dialog>
 
 <script>
+// Bluetooth and folder access need HTTPS: move plain-http visits (e.g. via a redirect) to https; local files and localhost stay as they are
+if (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https:' + location.href.slice(5));
 "use strict";
 // ---------- constants ----------
 const ZONE_COLORS = ['#475569', '#94a3b8', '#3b82f6', '#22c55e', '#f59e0b', '#ef4444'];

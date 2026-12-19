@@ -4,7 +4,7 @@ A heart-rate zone trainer that runs as a single page in the browser, for indoor 
 It connects to a Bluetooth HR strap, shows your current HR and zone in large digits, coaches you through workout plans with on-screen and voice cues, and saves every session as a CSV file.
 There's nothing to install, no account and no server. It's one `index.html` file.
 
-**▶ Open the app: <https://ysoldak.github.io/hr-zone-coach/>** (desktop Chrome or Edge)
+**▶ Open the app: <https://ysoldak.com/hr-zone-coach/>** (desktop Chrome or Edge)
 
 **Features**
 
@@ -17,7 +17,7 @@ There's nothing to install, no account and no server. It's one `index.html` file
 
 ## Running it
 
-1. Open <https://ysoldak.github.io/hr-zone-coach/>, or a local copy of `index.html`, in **Chrome** or **Edge** on a computer. Web Bluetooth doesn't work in Safari or on iPhone/iPad.
+1. Open <https://ysoldak.com/hr-zone-coach/>, or a local copy of `index.html`, in **Chrome** or **Edge** on a computer. Web Bluetooth doesn't work in Safari or on iPhone/iPad.
    If Chrome refuses Bluetooth or folder access for a page opened as a file, serve it locally instead:
    `python3 -m http.server` in this folder, then open <http://localhost:8000>.
 2. On the first visit, a **welcome** dialog asks for your age (or date of birth), and optionally your max or threshold (LT2) heart rate and fitness level, and suggests a starting plan. It then offers to choose a data folder. Folder storage needs Chrome or Edge on a computer. On tablets, phones, Safari and Firefox, settings stay in the browser and sessions are downloaded as CSV files. If you've used the app before, **Open my data folder…** loads your existing profiles and plans.
