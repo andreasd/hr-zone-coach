@@ -274,6 +274,11 @@ Fixes and ideas are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to 
 Found a bug or have an idea? [Open an issue](https://github.com/ysoldak/hr-zone-coach/issues).
 Questions, thoughts, or just want to say how it went? Email [ysoldak@gmail.com](mailto:ysoldak@gmail.com?subject=HR%20Zone%20Coach).
 
+## Privacy
+
+Your heart rate, profiles, plans and sessions stay in your browser and the data folder you choose; they are never uploaded.
+The hosted page counts visits with [GoatCounter](https://www.goatcounter.com), an open-source, privacy-friendly counter: no cookies, no personal data, IP addresses are not stored. It records only the page, referring site, browser, screen size and country. Ad and tracker blockers stop it, and the app works the same without it. Running `index.html` locally isn't counted.
+
 ## Disclaimer
 
 HR Zone Coach is **not a medical device**. Zones, plans, calorie estimates and coaching cues are general estimates and not medical advice.
