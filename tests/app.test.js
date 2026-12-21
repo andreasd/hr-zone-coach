@@ -101,7 +101,6 @@ test('built-in plans are valid and survive a save/load round trip', () => {
   eq(back.length, DEFAULT_PLANS.length);
   eq(plansToJson(back), json);
   eq(new Set(back.map(p => p.id)).size, back.length, 'unique ids');
-  for (const lvl in LEVEL_PLAN) ok(back.some(p => p.id === LEVEL_PLAN[lvl]), 'level plan exists: ' + lvl);
 });
 
 test('messages are read and written back', () => {
@@ -169,27 +168,13 @@ test('steady window: a zone counts only once the whole window is inside it', () 
   eq(settledZone(b, clock.now), 3, 'window off: the current zone at once');
 });
 
-// ---------- profile dialog and welcome ----------
+// ---------- profile dialog ----------
 test('profile dialog shows and saves a profile unchanged', () => {
   const p = person({ dob: '1980-03-04', kcalFactor: 0.8, steadyWindow: 10, tapeDir: 'v', linkBands: true, rampUp: 25,
     cues: { beep: false, voice: true, approach: false, periodic: 300, vol: 0.5 } });
   p.max = maxHR(p);          // with auto max HR on, the dialog stores the current 220 − age
   openProfile(p); readDraft();
   eq(draft, p);
-});
-
-test('welcome: age and threshold make a profile and pick a plan', () => {
-  const radios = { wMethod: 'lt2', wLevel: 'athlete' }, saved = document.querySelector;
-  document.querySelector = q => { const m = q.match(/name=(\w+)\]/); return m ? { value: radios[m[1]] } : null; };
-  try {
-    $('wName').value = 'New'; $('wDob').value = ''; $('wAge').value = '52'; $('wSex').value = 'f'; $('wWeight').value = '';
-    $('wMax').value = ''; $('wLt2').value = '150';
-    const p = wProfile();
-    eq(ageOf(p), 52);
-    eq([p.method, p.lt2, p.weight, p.sex], ['lt2', 150, 65, 'f']);
-    eq(zoneBounds(p).slice(0, 5), [98, 113, 129, 144, 153]);
-    eq(LEVEL_PLAN[radios.wLevel], 'athlete-threshold');
-  } finally { document.querySelector = saved; }
 });
 
 // ---------- session files ----------
@@ -257,14 +242,16 @@ test('a plan linked to a profile is offered to that profile only', () => {
   const seg = [{ duration: 60, zones: 1 }], anna = person({ name: 'Anna' }), ben = person({ name: 'Ben' });
   const plans = usePlans({ plans: [
     { id: 'shared', name: 'Shared', segments: seg },
-    { id: 'anna', name: 'For Anna', profile: ' anna ', segments: seg },
+    { id: 'anna', name: 'For Anna', profile: anna.id, segments: seg },
     { id: 'ben', name: 'For Ben', profile: ben.id, segments: seg },
+    { id: 'byname', name: 'By name', profile: 'Anna', segments: seg },
   ] });
-  eq(plans.map(p => p.profile), [undefined, 'anna', ben.id]);
-  eq(plans.filter(p => planForProfile(p, anna)).map(p => p.id), ['shared', 'anna']);
+  eq(plans.map(p => p.profile), [undefined, anna.id, ben.id, 'Anna']);
+  eq(plans.filter(p => planForProfile(p, anna)).map(p => p.id), ['shared', 'anna'], 'a name is not a link');
+  eq(plans.filter(p => planForProfile(p, { ...anna, name: 'Anna K' })).map(p => p.id), ['shared', 'anna'], 'renaming keeps the link');
   eq(plans.filter(p => planForProfile(p, ben)).map(p => p.id), ['shared', 'ben']);
   eq(usePlans(plansToJson(plans)), plans, 'round trip');
-  ok(plansFromJson({ plans: [{ name: 'X', profile: 7, segments: seg }] }).errors[0].endsWith('"profile" must be a profile name'), 'bad profile');
+  ok(plansFromJson({ plans: [{ name: 'X', profile: 7, segments: seg }] }).errors[0].endsWith('"profile" must be a profile id'), 'bad profile');
 
   const saved = { profiles: state.profiles, activeId: state.activeId };
   state.profiles = [anna, ben]; state.activeId = anna.id; state.settings.showAllPlans = true;
@@ -279,11 +266,11 @@ test('a plan linked to a profile is offered to that profile only', () => {
 test('plan editor groups plans by profile, shared first', () => {
   const saved = { profiles: state.profiles, activeId: state.activeId }, ben = person({ name: 'Ben' });
   state.profiles = [person({ name: 'Anna' }), ben]; state.activeId = state.profiles[0].id;
-  ed.plans = [{ name: 'B1', profile: ben.id }, { name: 'S1' }, { name: 'A1', profile: 'anna' }, { name: 'Z1', profile: 'Zoe' }]
+  ed.plans = [{ name: 'B1', profile: ben.id }, { name: 'S1' }, { name: 'A1', profile: state.profiles[0].id }, { name: 'Z1', profile: 'p-zoe' }]
     .map(p => ({ id: p.name, from: '', to: '', profile: '', rows: [], ...p }));
   ed.cur = 0; fillPeSel();
   const groups = [...$('peSel').innerHTML.matchAll(/<optgroup label="([^"]*)">(.*?)<\/optgroup>/g)].map(m => [m[1], [...m[2].matchAll(/>([^<]+)<\/option>/g)].map(x => x[1])]);
-  eq(groups, [['Shared', ['S1']], ['Anna', ['A1']], ['Ben', ['B1']], ['Zoe (no such profile here)', ['Z1']]]);
+  eq(groups, [['Shared', ['S1']], ['Anna', ['A1']], ['Ben', ['B1']], ['Profile p-zoe (not on this computer)', ['Z1']]]);
   Object.assign(state, saved); ed.plans = [];
 });
 
@@ -308,4 +295,22 @@ test('a session CSV becomes a History record', () => {
   eq(s.bounds, zoneBounds(person()), 'zones from the file’s max HR');
   eq(s.band.map(r => [r.s, r.e, r.label, r.lo, r.hi]), [[0, 2, 'Warm-up', 90, 125], [2, 4, 'Main', 108, 125]]);
   eq(sessionFromCsv('not,a,session\n1,2,3\n'), null, 'other CSVs are ignored');
+});
+
+// ---------- choosing a data folder that already has data ----------
+test('folder with data: only this browser’s own profiles and plans are offered for adding', () => {
+  const saved = { profiles: state.profiles, activeId: state.activeId }, seg = [{ duration: 60, zones: 1 }];
+  const starter = defaultProfile(), mine = person({ name: 'Anna' }), shared = person({ name: 'Ben' });
+  state.profiles = [starter, mine, shared];
+  PLANS = [FREE_PLAN, ...DEFAULT_PLANS, ...usePlans({ plans: [{ id: 'mine', name: 'Mine', segments: seg }, { id: 'both', name: 'Both', segments: seg }] })];
+  const pj = { profiles: [{ ...shared }, person({ name: 'anna' })] }, lj = { plans: [{ id: 'both', name: 'Both', segments: seg }] };
+  const x = localExtras(pj, lj);
+  eq(x.profiles.map(p => p.id), [mine.id], 'not the untouched starter, not a profile the folder has (same id)');
+  eq(x.plans.map(p => p.id), ['mine'], 'not unchanged built-in plans, not plans the folder has');
+  eq(localExtras(null, null), { profiles: [], plans: [] }, 'missing files are written from the browser instead');
+  const merged = mergeProfiles(pj.profiles, [mine, person({ name: 'Anna' })]);
+  eq(merged.map(p => p.name), ['Ben', 'anna', 'Anna #2', 'Anna #3'], 'clashing names get a number');
+  eq(merged[2].id, mine.id, 'ids are kept');
+  ok(isStarter(defaultProfile()) && !isStarter({ ...defaultProfile(), weight: 70 }), 'starter profile');
+  Object.assign(state, saved); PLANS = [FREE_PLAN, ...DEFAULT_PLANS];
 });

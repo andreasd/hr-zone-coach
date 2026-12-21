@@ -14,16 +14,17 @@ There's nothing to install, no account and no server. It's one `index.html` file
 - Rolling HR tape (like an altimeter) showing your target band, the next block's band and your recent min/max
 - Profiles with zones from % of max HR, % of HR reserve (Karvonen) or % of LT2
 - Workout plans with per-block targets (whole zones, part of a zone, % or fixed BPM), a countdown, and what's next
+- Plans can be scheduled for a day or a span of days, and linked to one profile, so a coach can prepare each athlete's sessions
 - **EASE OFF / WORK HARDER** warnings, beeps and voice cues, and a live graph of the whole session showing the target band
 - Built-in plan editor, warm-up length option, and a simulated HR monitor (realistic athlete) for trying it without a strap
-- Profiles, plans and per-second session logs stored in a local folder you choose
+- Profiles, plans and per-second session logs stored in a local folder you choose; History shows every session in that folder
 
 ## Running it
 
 1. Open <https://ysoldak.com/hr-zone-coach/>, or a local copy of `index.html`, in **Chrome** or **Edge** on a computer. Web Bluetooth doesn't work in Safari or on iPhone/iPad.
    If Chrome refuses Bluetooth or folder access for a page opened as a file, serve it locally instead:
    `python3 -m http.server` in this folder, then open <http://localhost:8000>.
-2. On the first visit, a **welcome** dialog asks for your age (or date of birth), and optionally your max or threshold (LT2) heart rate and fitness level, and suggests a starting plan. It then offers to choose a data folder. Folder storage needs Chrome or Edge on a computer. On tablets, phones, Safari and Firefox, settings stay in the browser and sessions are downloaded as CSV files. If you've used the app before, **Open my data folder…** loads your existing profiles and plans.
+2. The app opens ready to use, with a starter profile (male, 40 years old, zones from % of max HR). Set your own date of birth, sex, weight and zones any time with **✎** next to the profile. To keep profiles, plans and sessions as files, click **📁** and choose a data folder; if you've used the app before, choose your existing folder to load your profiles and plans. Folder storage needs Chrome or Edge on a computer. On tablets, phones, Safari and Firefox, settings stay in the browser and sessions are downloaded as CSV files.
 3. **Connect** pairs the strap. The strap must not be connected to another app at the same time.
    No strap? Click **▾** next to Connect and choose **Connect simulated HR monitor**: a pretend monitor with a realistic simulated athlete. It only supplies the heart rate, so you still press **▶ Start**.
 4. Choose a **profile** and a **plan**, then press **▶ Start** (or Space).
@@ -72,7 +73,7 @@ Click **📁** and choose a folder. The app keeps everything there:
 
 ```
 <data folder>/
-  profiles.json              profiles: written every time you press Save in the profile dialog
+  profiles.json              profiles: written whenever you save, switch or delete a profile
   plans.json                 workout plans: edit by hand, then 📁 → Reload from folder
   <profile id>/
     2026-12-19_09-00-00.csv  one file per finished session, one row per second
@@ -80,7 +81,7 @@ Click **📁** and choose a folder. The app keeps everything there:
 
 Session folders are named after the profile's `id` (from `profiles.json`), not its name, so you can rename a profile freely. History reads session CSVs from every subfolder, including ones named after a profile from older versions of the app.
 
-When you choose a folder or click **Reload**, any existing `profiles.json` and `plans.json` in it replace what the browser has. If a file is missing, the app creates it from what it has.
+The folder's files win over the browser. When you choose a folder that already has `profiles.json` or `plans.json`, they replace the profiles and plans in this browser. If the browser has profiles or plans the folder doesn't (other than the untouched starter profile and unchanged built-in plans), the app warns you first and offers to **add them to the folder**, use **the folder only**, or **cancel**. Profiles and plans are matched by `id`. An added profile whose name is already taken in the folder gets a number, e.g. `Anna #2`. Sessions saved in the browser stay in History either way. An empty folder simply gets the browser's profiles and plans, and any missing file is created from what the browser has. **Reload** reads the files again.
 
 **🕘 History** lists the sessions saved in this browser together with every session CSV in the data folder, so sessions recorded on another computer show up too when the folder is shared (e.g. through iCloud Drive or Dropbox). Zones for a session read from a file come from its profile as it is now. Calories are shown only when that profile is on this computer. **Delete selected** also deletes the session's CSV from the data folder.
 
@@ -123,9 +124,9 @@ Each zone runs from its own start up to 1 bpm below the next zone's start. Z5 ru
 
 Click **✎** next to the plan selector. You can't open it during a session.
 
-- **Choose a plan** in the dropdown. It groups the plans by profile, with the shared plans first. Rename it in the name field, or use **+ New**, **⧉ Duplicate** and **Delete**.
-- **Active** sets the dates the plan is offered on (see [Scheduled plans](#scheduled-plans)). Leave both empty to offer it every day.
-- **For** shares the plan with all profiles, or links it to one profile (see [Plans for one profile](#plans-for-one-profile)).
+- **First row:** choose a plan in the dropdown, which groups the plans by profile with the shared plans first, or use **+ New**, **⧉ Duplicate** and **Delete**.
+- **Second row:** the plan's name, then **For**, which shares the plan with all profiles or links it to one profile (see [Plans for one profile](#plans-for-one-profile)),
+  then **Active**, the dates the plan is offered on (see [Scheduled plans](#scheduled-plans)). Leave both dates empty to offer it every day.
 - **Segments** are one row each: label, duration (`m:ss` or seconds), target type and target, cadence, note and warm-up flag.
   Use ↑ ↓ to reorder, ⧉ to duplicate and ✕ to delete. **+ Add segment** copies the last row.
 - **Target types** are the same as in the file format below: *Zones*, *Part of zone* (`within`), *% of max HR / HRR / LT2* (`pct`) and *Fixed bpm*.
@@ -162,7 +163,7 @@ You can still edit `plans.json` by hand. Both use the format below.
 | `name` | yes | What the Plan dropdown shows. |
 | `from` | no | First day the plan is offered, `"YYYY-MM-DD"`. Missing or `null`: no start date. |
 | `to` | no | Last day the plan is offered, `"YYYY-MM-DD"` (included). Missing or `null`: no end date. |
-| `profile` | no | Name of the profile the plan is for (case ignored), or its id. Missing or `null`: shared with all profiles. |
+| `profile` | no | `id` of the profile the plan is for, as in `profiles.json`. Missing or `null`: shared with all profiles. |
 | `segments` | yes | Blocks in order. The plan ends when the last block ends, and the session keeps recording until you press Finish. |
 
 ### Scheduled plans
@@ -179,9 +180,9 @@ If the selected plan isn't for today, the app switches to today's first schedule
 
 ### Plans for one profile
 
-Set `"profile": "Anna"` and the plan is offered only when the profile named Anna is selected. Other profiles don't see it, even with **Show all plans**. Plans without `profile` are shared. This combines with `from` / `to`, so a coach can write a dated plan for each athlete in one `plans.json`.
+Set `"profile"` to a profile's `id` and the plan is offered only when that profile is selected. Other profiles don't see it, even with **Show all plans**. Plans without `profile` are shared. This combines with `from` / `to`, so a coach can write a dated plan for each athlete in one `plans.json`.
 
-The link is the profile's name, so renaming the profile hides its plans until you update `profile` (or pick the profile again under **For** in the plan editor). The plan editor lists every plan, grouped by profile, with the shared plans first.
+The link is the profile's `id`, so renaming a profile keeps its plans. Find the id in `profiles.json`, or pick the profile under **For** in the plan editor, which writes the id for you. The plan editor lists every plan, grouped by profile, with the shared plans first. A plan linked to a profile that isn't on this computer is kept and listed under its id.
 
 ### Segment fields
 
@@ -288,7 +289,7 @@ After editing, open 📁 → **Reload from folder**. If a plan has a problem, an
 `plan 2 "Steady 25", segment 3: needs exactly one target: "zones", "pct" or "bpm"`. That plan is skipped, and the other plans still load.
 
 The built-in plans include **"Example · narrowed Z2 targets"**, which uses low, high and middle parts of Z2.
-If your folder already has a `plans.json` from before, it won't contain this example. Copy it in from the snippets above, or rename `plans.json` and click Reload so the app writes a new file with all the built-in plans.
+If your folder already has a `plans.json` from before, it won't contain this example. Copy it in from the snippets above.
 
 ---
 

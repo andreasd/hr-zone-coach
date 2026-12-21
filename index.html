@@ -162,13 +162,6 @@
   .form { display: grid; grid-template-columns: 150px 1fr; gap: 10px 14px; align-items: center; }
   .form .hint, p.hint { color: var(--muted); font-size: 13px; }
   #aboutDlg { max-width: 680px; }
-  #welcomeDlg { max-width: 640px; }
-  #welcomeDlg .wlead { font-size: 15px; line-height: 1.5; margin-top: 0; }
-  #welcomeDlg .wback { font-size: 14px; color: var(--muted); margin: 0 0 14px; }
-  #welcomeDlg .wback button { padding: 4px 10px; margin-left: 6px; }
-  #welcomeDlg .wopts { display: flex; flex-direction: column; gap: 6px; }
-  #welcomeDlg .wzones { min-height: 1.4em; font-size: 13px; color: var(--muted); margin: 14px 0 0; }
-  #welcomeDlg .hint { color: var(--muted); font-size: 13px; }
   .about { max-height: 70vh; overflow: auto; line-height: 1.5; font-size: 15px; }
   .about .lead { font-size: 16px; margin-top: 0; }
   .about h3 { margin: 18px 0 6px; font-size: 16px; }
@@ -385,10 +378,10 @@
   <p id="dirInfo"></p>
   <p class="hint" style="color:var(--muted);font-size:14px;line-height:1.5">
     In the folder:<br>
-    <code>profiles.json</code>: your profiles, saved whenever you edit one.<br>
+    <code>profiles.json</code>: your profiles, saved whenever you save, switch or delete one.<br>
     <code>plans.json</code>: workout plans. Edit it in a text editor, then click <b>Reload</b>. The format, including narrowed targets (<code>within</code>, <code>pct</code>, <code>bpm</code>), is documented in the <a href="https://github.com/ysoldak/hr-zone-coach#readme" target="_blank" rel="noopener">README</a>.<br>
     <code>&lt;profile id&gt;/&lt;date_time&gt;.csv</code>: one file per finished session, in a folder per profile (named by its id, so renaming a profile is fine).<br>
-    If the folder already has profiles.json or plans.json, those files are used. Otherwise the app creates them.
+    If the folder already has profiles.json or plans.json, they replace the profiles and plans in this browser (the app asks first, and can add this browser’s ones to the folder). An empty folder gets this browser’s profiles and plans.
   </p>
   <div class="actions">
     <button id="dirChoose">Choose folder…</button>
@@ -398,46 +391,15 @@
   </div>
 </dialog>
 
-<!-- First-visit welcome dialog -->
-<dialog id="welcomeDlg">
-  <div id="wStep1">
-    <h2>Welcome to HR Zone Coach</h2>
-    <p class="wlead">Let's set up your profile so the app can work out your heart-rate zones. Only your age is required; everything else can be changed later.</p>
-    <p class="wback">Used HR Zone Coach before? <button id="wLoad" type="button">Open my data folder…</button></p>
-    <div class="form">
-      <label>Name</label><input id="wName" type="text" placeholder="Me">
-      <label>Age</label><div><input id="wDob" type="date"> <span class="hint">or</span> <input id="wAge" type="number" min="10" max="100" placeholder="years" style="width:80px"> <span class="hint" id="wAgeOut"></span></div>
-      <label>Sex</label><select id="wSex"><option value="m">Male</option><option value="f">Female</option></select>
-      <label>Weight</label><div><input id="wWeight" type="number" min="30" max="200" step="0.5" placeholder="75"> <span class="hint">kg, optional. Used for calorie estimates</span></div>
-      <label>Zones from</label>
-      <div class="wopts">
-        <label><input type="radio" name="wMethod" value="age" checked> my age <span class="hint">(max HR = 220 − age; a fine start)</span></label>
-        <label><input type="radio" name="wMethod" value="max"> my max heart rate: <input id="wMax" type="number" min="120" max="230" placeholder="bpm" style="width:80px"></label>
-        <label><input type="radio" name="wMethod" value="lt2"> my threshold (LT2) heart rate: <input id="wLt2" type="number" min="90" max="220" placeholder="bpm" style="width:80px"> <span class="hint">from a lab or field test</span></label>
-      </div>
-      <label>Fitness</label>
-      <div class="wopts">
-        <label><input type="radio" name="wLevel" value="beginner" checked> Beginner <span class="hint">(new to cardio or returning after a break)</span></label>
-        <label><input type="radio" name="wLevel" value="average"> Average <span class="hint">(train regularly, 2–3 times a week)</span></label>
-        <label><input type="radio" name="wLevel" value="athlete"> Athlete <span class="hint">(structured training, 4+ times a week)</span></label>
-      </div>
-    </div>
-    <p class="wzones" id="wZones"></p>
-    <div class="actions"><button id="wSkip" type="button">Skip setup</button><span class="grow"></span><button id="wNext" class="primary" type="button">Next →</button></div>
-  </div>
-  <div id="wStep2" style="display:none">
-    <h2>Keep your data in a folder?</h2>
-    <div id="wFolderYes">
-      <p class="wlead">Choose a folder on this computer and the app keeps your profiles, plans and every finished session (as a CSV file) there.
-        Nothing is uploaded; the files stay on your computer, so you can back them up or analyse them in a spreadsheet.</p>
-      <p class="hint">You can do this later with <b>📁</b> in the top bar. Without a folder, settings stay in this browser and sessions are downloaded as CSV files.</p>
-    </div>
-    <div id="wFolderNo">
-      <p class="wlead">This browser can't save to a folder. That's normal on tablets and phones, and in Safari and Firefox.</p>
-      <p class="hint">Your profile and plans are kept in this browser, and each finished session is downloaded as a CSV file.
-        For folder storage and Bluetooth straps, use Chrome or Edge on a computer.</p>
-    </div>
-    <div class="actions"><button id="wLater" type="button">Not now</button><span class="grow"></span><button id="wPick" class="primary" type="button">📁 Choose folder…</button></div>
+<!-- Folder already has data: use it, optionally adding this browser's profiles and plans first -->
+<dialog id="mergeDlg" style="max-width:560px">
+  <h2>This folder already has data</h2>
+  <div id="mergeInfo" style="line-height:1.5"></div>
+  <div class="actions">
+    <button id="mergeCancel">Cancel</button>
+    <span class="grow"></span>
+    <button id="mergeFolder">Use the folder only</button>
+    <button id="mergeAdd" class="primary">Add them to the folder</button>
   </div>
 </dialog>
 
@@ -513,7 +475,6 @@ const fmtTime = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 
   return (h ? h + ':' + String(m).padStart(2, '0') : String(m).padStart(2, '0')) + ':' + String(ss).padStart(2, '0'); };
 
 // ---------- state ----------
-const FIRST_VISIT = !localStorage.getItem(LS_STATE);   // nothing saved in this browser yet: show the welcome dialog
 const CUE_DEFAULTS = { beep: true, voice: true, approach: true, periodic: 0, vol: 0.7 };
 let state = loadState();
 // Every profile has all of these fields (profiles.json holds them as they are)
@@ -585,7 +546,6 @@ const DEFAULT_PLANS = [
     seg('Easy', MIN, 1, 1, ''),
     seg('Mid Z2', 6 * MIN, 2, 2, '', 'middle of zone 2, stay steady', [25, 75]), cd(3)] },
 ];
-const LEVEL_PLAN = { beginner: 'beginner-intervals', average: 'average-endurance', athlete: 'athlete-threshold' };
 let PLANS = [FREE_PLAN, ...DEFAULT_PLANS];
 try { const c = JSON.parse(localStorage.getItem(LS_PLANS)); if (c) PLANS = [FREE_PLAN, ...plansFromJson(c).plans]; } catch {}
 const basePlan = () => PLANS.find(p => p.id === state.planId) || PLANS[0];
@@ -616,8 +576,8 @@ const isDay = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
   && (([y, m, d]) => (x => x.getFullYear() === y && x.getMonth() === m - 1 && x.getDate() === d)(new Date(y, m - 1, d)))(v.split('-').map(Number));
 const dayStr = (d = new Date(Date.now())) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const isScheduled = p => !!(p.from || p.to);
-// "profile": a profile's name (case ignored) or id. Such a plan is offered to that profile only; without it the plan is shared.
-const planForProfile = (pl, pr) => !pl.profile || pl.profile === pr.id || pl.profile.trim().toLowerCase() === pr.name.trim().toLowerCase();
+// "profile": a profile's id. Such a plan is offered to that profile only (whatever it is named); without it the plan is shared.
+const planForProfile = (pl, pr) => !pl.profile || pl.profile === pr.id;
 const planActive = (p, day = dayStr()) => (!p.from || p.from <= day) && (!p.to || day <= p.to);
 function fmtWindow(p, day = dayStr()) {   // "Mon 21 Dec", "Mon 21 Dec – Sun 3 Jan", "from Mon 21 Dec", "until Sun 3 Jan" (year shown when not this year)
   const f = v => { const [y, m, d] = v.split('-').map(Number);
@@ -648,7 +608,7 @@ function plansFromJson(o) {
     const day = v => v == null || v === '' ? '' : isDay(v) ? v : null, from = day(pj.from), to = day(pj.to);
     if (from === null || to === null) { errors.push(where + ': "from" and "to" must be dates like "2026-12-24"'); return; }
     if (from && to && to < from) { errors.push(where + ': "to" is before "from"'); return; }
-    if (pj.profile != null && typeof pj.profile !== 'string') { errors.push(where + ': "profile" must be a profile name'); return; }
+    if (pj.profile != null && typeof pj.profile !== 'string') { errors.push(where + ': "profile" must be a profile id'); return; }
     const prof = (pj.profile || '').trim();
     const segs = [];
     for (const [k, sj] of pj.segments.entries()) {
@@ -1638,7 +1598,7 @@ $('sTest').onclick = () => {          // test with the values in the dialog, bef
 };
 
 // ---------- history dialog ----------
-// History lists the sessions kept in this browser and the session CSVs in the data folder (<profile>/<date>.csv), merged by session id.
+// History lists the sessions kept in this browser and the session CSVs in the data folder (<profile id>/<date_time>.csv, or any other subfolder), merged by session id.
 function loadSessions() { try { return JSON.parse(localStorage.getItem(LS_SESS)) || []; } catch { return []; } }
 let selSess = null, diskSess = [], diskFiles = new Map(), diskNote = '';
 const diskCache = new Map();   // "<folder>/<file>" -> { mod, size, rec }: a file is parsed again only when it changes
@@ -1667,7 +1627,7 @@ function sessionFromCsv(text) {
   const col = Object.fromEntries(head.map((h, i) => [h.trim(), i])), get = (r, k) => (col[k] == null ? '' : r[col[k]] ?? '').trim();
   if (['session_id', 'timestamp', 'elapsed_s', 'hr'].some(k => col[k] == null)) return null;
   const num = v => v === '' || !Number.isFinite(+v) ? null : +v, r0 = rows[0], last = rows[rows.length - 1];
-  const known = state.profiles.find(x => x.id === get(r0, 'profile_id')) || state.profiles.find(x => x.name === get(r0, 'profile_name'));
+  const known = state.profiles.find(x => x.id === get(r0, 'profile_id'));
   const method = ['max', 'hrr', 'lt2'].includes(get(r0, 'zone_method')) ? get(r0, 'zone_method') : 'max';
   const p = known || { ...defaultProfile(get(r0, 'profile_name')), maxAuto: false, max: num(get(r0, 'max_hr_setting')) || 180,
     method, lt2: num(get(r0, 'lt2_hr')), zones: METHOD_PCTS[method].map((from, i) => ({ name: METHOD_NAMES[method][i], from })) };
@@ -1773,16 +1733,68 @@ function updateDirBtn(needsPerm = false) {
   $('dirBtn').title = dirHandle ? `Data folder: ${dirHandle.name}${needsPerm ? ' (click to reconnect)' : ''}` : 'Data folder: not set';
   $('dirBtn').classList.toggle('warn', !dirHandle || needsPerm);
 }
-async function pickDir(opts = {}) {
-  if (!window.showDirectoryPicker) { toast('This browser can’t write to folders. Sessions will be downloaded as CSV instead.', true); return; }
-  try {
-    dirHandle = await showDirectoryPicker({ id: 'hrzc', mode: 'readwrite' });
-    await kv('readwrite', st => st.put(dirHandle, 'dir'));
-    if (opts.keepLocalProfiles) { await saveProfilesToDisk(); await syncFromDisk({ profiles: false }); }
-    else if (opts.keepLocalPlans) { await savePlansToDisk(); await syncFromDisk({ plans: false }); }
-    else await syncFromDisk();
-  } catch (e) { if (e.name !== 'AbortError') toast('Folder error: ' + e.message, true); }
+// Returns true when a folder was chosen and taken into use.
+async function pickDir() {
+  if (!window.showDirectoryPicker) { toast('This browser can’t write to folders. Sessions will be downloaded as CSV instead.', true); return false; }
+  let ok = false;
+  try { ok = await adoptFolder(await showDirectoryPicker({ id: 'hrzc', mode: 'readwrite' })); }
+  catch (e) { if (e.name !== 'AbortError') toast('Folder error: ' + e.message, true); }
   updateDirBtn(); renderDirDlg();
+  return ok;
+}
+// Taking a folder into use. Its profiles.json / plans.json win: they replace the profiles and plans in this browser, after a
+// warning that offers to add this browser's own profiles and plans to the folder first. Missing files (an empty folder) are
+// written from what the browser has. Profiles and plans are matched by id; an added profile whose name is taken gets " #2".
+const isStarter = p => JSON.stringify({ ...p, id: '' }) === JSON.stringify({ ...defaultProfile(), id: '' });   // never edited
+function localExtras(pj, lj) {   // this browser's profiles and plans that the folder's files don't have (null file: nothing to add)
+  const builtIn = new Map(plansToJson(DEFAULT_PLANS).plans.map(p => [p.id, JSON.stringify(p)]));
+  const diskPlanIds = new Set(lj ? plansFromJson(lj).plans.map(p => p.id) : []);
+  return {
+    profiles: pj ? state.profiles.filter(p => !isStarter(p) && !pj.profiles.some(d => d.id === p.id)) : [],
+    plans: lj ? plansToJson(PLANS).plans.filter(p => !diskPlanIds.has(p.id) && builtIn.get(p.id) !== JSON.stringify(p)) : [],
+  };
+}
+function mergeProfiles(disk, extra) {
+  const taken = new Set(disk.map(p => p.name.trim().toLowerCase())), out = [...disk];
+  for (const p of extra) {
+    let name = p.name, n = 2;
+    while (taken.has(name.trim().toLowerCase())) name = `${p.name} #${n++}`;
+    taken.add(name.trim().toLowerCase()); out.push({ ...p, name });
+  }
+  return out;
+}
+function askMerge(folder, extra) {   // -> 'add' | 'folder' | 'cancel'
+  const list = (items, what) => items.length ? `<li>${items.length} ${what}${items.length === 1 ? '' : 's'}: ${items.map(x => escapeHtml(x.name)).join(', ')}</li>` : '';
+  $('mergeInfo').innerHTML = `<p>“${escapeHtml(folder)}” has its own profiles and plans. The app will use them, and the profiles and plans
+    in this browser will be replaced.</p><p>This browser has data the folder doesn’t:</p><ul>${list(extra.profiles, 'profile')}${list(extra.plans, 'plan')}</ul>
+    <p>Add it to the folder first? A profile whose name is already taken there gets a number, e.g. “Anna #2”.
+    Sessions saved in this browser stay in History either way.</p>`;
+  return new Promise(res => {
+    const d = $('mergeDlg'), done = v => { d.onclose = null; d.close(); res(v); };
+    $('mergeAdd').onclick = () => done('add'); $('mergeFolder').onclick = () => done('folder'); $('mergeCancel').onclick = () => done('cancel');
+    d.onclose = () => res('cancel');   // Esc
+    d.showModal();
+  });
+}
+async function adoptFolder(h) {
+  if (session.active) { toast('Finish the session before changing the data folder.', true); return false; }
+  const pj0 = await readJson('profiles.json', h), lj = await readJson('plans.json', h);
+  const pj = Array.isArray(pj0?.profiles) && pj0.profiles.length ? pj0 : null;
+  let add = null;
+  if (pj || lj) {
+    const extra = localExtras(pj, lj);
+    if (extra.profiles.length || extra.plans.length) {
+      const a = await askMerge(h.name, extra);
+      if (a === 'cancel') return false;
+      if (a === 'add') add = extra;
+    }
+  }
+  dirHandle = h; await kv('readwrite', st => st.put(dirHandle, 'dir'));
+  if (add?.profiles.length) await writeJson('profiles.json', { ...pj, profiles: mergeProfiles(pj.profiles, add.profiles),
+    activeId: add.profiles.some(p => p.id === state.activeId) ? state.activeId : pj.activeId });
+  if (add?.plans.length) await writeJson('plans.json', { ...lj, plans: [...lj.plans, ...add.plans] });
+  await syncFromDisk();
+  return true;
 }
 async function ensureDirPermission() {   // must be called from a click
   if (!dirHandle) return false;
@@ -1823,8 +1835,8 @@ async function saveSessionCsv(rec, p, extra) {
 }
 // ---- profiles.json / plans.json in the data folder ----
 async function hasPerm() { try { return !!dirHandle && await dirHandle.queryPermission({ mode: 'readwrite' }) === 'granted'; } catch { return false; } }
-async function readJson(name) {
-  try { return JSON.parse(await (await (await dirHandle.getFileHandle(name)).getFile()).text()); }
+async function readJson(name, h = dirHandle) {
+  try { return JSON.parse(await (await (await h.getFileHandle(name)).getFile()).text()); }
   catch (e) { if (e.name === 'NotFoundError') return null; throw new Error(`${name}: ${e.message}`); }
 }
 async function writeJson(name, obj) {
@@ -1846,7 +1858,7 @@ async function savePlansToDisk() {
 async function persistPlansOnSave() {
   if (!dirHandle) {
     if (!window.showDirectoryPicker) { toast('Plans saved in this browser only (this browser can’t write to folders).', true); return; }
-    if (confirm('Plans saved in this browser.\n\nChoose a data folder so plans are also saved to disk (plans.json)?')) await pickDir({ keepLocalPlans: true });
+    if (confirm('Plans saved in this browser.\n\nChoose a data folder so plans are also saved to disk (plans.json)?')) await pickDir();
     return;
   }
   if (!await ensureDirPermission()) { toast('Plans saved in this browser only. No permission to write to the folder.', true); return; }
@@ -1856,7 +1868,7 @@ async function persistPlansOnSave() {
 async function persistProfilesOnSave() {
   if (!dirHandle) {
     if (!window.showDirectoryPicker) { toast('Profile saved in this browser only (this browser can’t write to folders).', true); return; }
-    if (confirm('Profile saved in this browser.\n\nChoose a data folder so profiles are also saved to disk (profiles.json)?')) await pickDir({ keepLocalProfiles: true });
+    if (confirm('Profile saved in this browser.\n\nChoose a data folder so profiles are also saved to disk (profiles.json)?')) await pickDir();
     return;
   }
   if (!await ensureDirPermission()) { toast('Profile saved in this browser only. No permission to write to the folder.', true); return; }
@@ -1864,21 +1876,19 @@ async function persistProfilesOnSave() {
   updateDirBtn();
 }
 // Folder wins: load profiles.json and plans.json if present, otherwise create them from what the app has.
-async function syncFromDisk({ profiles = true, plans: loadPlans = true } = {}) {
+async function syncFromDisk() {
   if (session.active) { toast('Finish the session before reloading from the folder.', true); return; }
   const msgs = [];
   try {
-    const pj = profiles ? await readJson('profiles.json') : null;
-    if (!profiles) msgs.push('profiles saved');
-    else if (Array.isArray(pj?.profiles) && pj.profiles.length) {
+    const pj = await readJson('profiles.json');
+    if (Array.isArray(pj?.profiles) && pj.profiles.length) {
       state.profiles = pj.profiles;
       if (state.profiles.some(x => x.id === pj.activeId)) state.activeId = pj.activeId;
       else if (!state.profiles.some(x => x.id === state.activeId)) state.activeId = state.profiles[0].id;
       saveState(); msgs.push(`${state.profiles.length} profile(s)`);
     } else { await saveProfilesToDisk(); msgs.push('created profiles.json'); }
-    const lj = loadPlans ? await readJson('plans.json') : null;
-    if (!loadPlans) msgs.push('plans saved');
-    else if (lj) {
+    const lj = await readJson('plans.json');
+    if (lj) {
       const { plans, errors } = plansFromJson(lj);
       PLANS = [FREE_PLAN, ...plans]; localStorage.setItem(LS_PLANS, JSON.stringify(lj)); msgs.push(`${plans.length} plan(s)`);
       if (errors.length) { alert('plans.json problems (these plans were skipped):\n\n' + errors.join('\n')); }
@@ -1934,17 +1944,16 @@ function rowToJson(r) {
 }
 const edPlanJson = ep => ({ id: ep.id, name: ep.name.trim(), ...(ep.from ? { from: ep.from } : {}), ...(ep.to ? { to: ep.to } : {}),
   ...(ep.profile ? { profile: ep.profile } : {}), segments: ep.rows.map(rowToJson) });
-// a linked plan's profile as it is named now (the link may be a profile id), or the link itself when no such profile is here
-const profileLabel = link => (state.profiles.find(pr => planForProfile({ profile: link }, pr)) || { name: link }).name;
+const linkedProfile = link => state.profiles.find(pr => pr.id === link);
 const peOptText = p => [fmtWindow(p), p.name || '(unnamed)'].filter(Boolean).join(' · ');
 // plan dropdown grouped by profile: shared plans first, then each profile, then links to profiles that aren't here
 function fillPeSel() {
   const opt = (p, i) => `<option value="${i}">${escapeHtml(peOptText(p))}</option>`;
-  const items = ed.plans.map((p, i) => ({ p, i, who: p.profile ? profileLabel(p.profile) : '' }));
-  const known = state.profiles.map(pr => pr.name), names = [...known, ...new Set(items.map(x => x.who).filter(w => w && !known.includes(w)))];
+  const items = ed.plans.map((p, i) => ({ p, i, who: p.profile || '' }));
+  const ids = [...state.profiles.map(pr => pr.id), ...new Set(items.map(x => x.who).filter(w => w && !linkedProfile(w)))];
   const group = (label, list) => list.length ? `<optgroup label="${escapeHtml(label)}">${list.map(x => opt(x.p, x.i)).join('')}</optgroup>` : '';
   $('peSel').innerHTML = group('Shared', items.filter(x => !x.who))
-    + names.map(n => group(known.includes(n) ? n : n + ' (no such profile here)', items.filter(x => x.who === n))).join('');
+    + ids.map(id => group(linkedProfile(id)?.name ?? `Profile ${id} (not on this computer)`, items.filter(x => x.who === id))).join('');
   $('peSel').value = ed.cur;
 }
 const peOptUpdate = () => { const o = $('peSel').querySelector(`option[value="${ed.cur}"]`); if (o) o.textContent = peOptText(ed.plans[ed.cur]); };
@@ -1975,12 +1984,12 @@ function peRender() {
   fillPeSel();
   $('peName').value = ep ? ep.name : '';
   $('peFrom').value = ep ? ep.from : ''; $('peTo').value = ep ? ep.to : '';
-  // options: shared, every profile by name, and a link to a profile that isn't here (kept as it is)
-  const link = ep?.profile || '', known = !link || state.profiles.some(pr => planForProfile({ profile: link }, pr));
+  // options: shared, every profile (stored by id, shown by name), and a link to a profile that isn't here (kept as it is)
+  const link = ep?.profile || '';
   $('peProfile').innerHTML = '<option value="">All profiles (shared)</option>'
-    + state.profiles.map(pr => `<option value="${escapeHtml(pr.name)}">${escapeHtml(pr.name)}</option>`).join('')
-    + (known ? '' : `<option value="${escapeHtml(link)}">${escapeHtml(link)} (no such profile here)</option>`);
-  $('peProfile').value = known && link ? profileLabel(link) : link;
+    + state.profiles.map(pr => `<option value="${escapeHtml(pr.id)}">${escapeHtml(pr.name)}</option>`).join('')
+    + (!link || linkedProfile(link) ? '' : `<option value="${escapeHtml(link)}">${escapeHtml(link)} (not on this computer)</option>`);
+  $('peProfile').value = link;
   $('peDel').disabled = $('peDup').disabled = $('peName').disabled = $('peFrom').disabled = $('peTo').disabled = $('peProfile').disabled = $('peAdd').disabled = !ep;
   const basis = basisName(profile());
   const opt = (v, cur, text = v) => `<option value="${v}"${String(v) === String(cur) ? ' selected' : ''}>${text}</option>`;
@@ -2108,81 +2117,6 @@ $('peSave').onclick = async () => {
 $('planEditBtn').onclick = () => { if (!session.active) openPlanEditor(); };
 $('pbSkip').onclick = e => { e.currentTarget.blur(); skipBlock(); };
 
-// ---------- first visit: welcome / profile setup ----------
-const wMethod = () => document.querySelector('input[name=wMethod]:checked').value;
-// date of birth from the form: the date if given, else an approximate one from the age (birthday = today)
-function wDob() {
-  if ($('wDob').value) return $('wDob').value;
-  const a = +$('wAge').value; if (!(a >= 10 && a <= 100)) return null;
-  const d = new Date(); d.setFullYear(d.getFullYear() - a); return d.toISOString().slice(0, 10);
-}
-function wProfile() {
-  const p = defaultProfile(($('wName').value || '').trim() || 'Me'), m = wMethod();
-  p.dob = wDob(); p.sex = $('wSex').value; p.weight = +$('wWeight').value || (p.sex === 'f' ? 65 : 75);
-  if (m === 'max' && +$('wMax').value) { p.maxAuto = false; p.max = +$('wMax').value; }
-  if (m === 'lt2' && +$('wLt2').value) { p.method = 'lt2'; p.lt2 = +$('wLt2').value; }
-  p.zones = METHOD_PCTS[p.method].map((from, i) => ({ name: METHOD_NAMES[p.method][i], from }));
-  return p;
-}
-function wUpdate() {
-  const dob = wDob(), p = wProfile();
-  $('wAgeOut').textContent = dob ? `age ${ageOf(p)}` : '';
-  if (!dob) { $('wZones').textContent = 'Enter your date of birth or age to see your zones.'; return; }
-  const b = zoneBounds(p);
-  $('wZones').textContent = 'Your zones: ' + p.zones.map((z, i) => `Z${i + 1} ${b[i]}–${i === 4 ? b[5] : b[i + 1] - 1}`).join(' · ') + ' bpm';
-}
-function openWelcome() {
-  $('wStep1').style.display = ''; $('wStep2').style.display = 'none';
-  $('wFolderYes').style.display = window.showDirectoryPicker ? '' : 'none'; $('wFolderNo').style.display = window.showDirectoryPicker ? 'none' : '';
-  $('wPick').style.display = window.showDirectoryPicker ? '' : 'none'; $('wLater').textContent = window.showDirectoryPicker ? 'Not now' : 'Done';
-  $('wLoad').parentElement.style.display = window.showDirectoryPicker ? '' : 'none';
-  $('wDob').max = new Date().toISOString().slice(0, 10); wUpdate(); $('welcomeDlg').showModal();
-}
-$('wStep1').addEventListener('input', wUpdate); $('wStep1').addEventListener('change', wUpdate);
-$('wDob').addEventListener('input', () => { if ($('wDob').value) $('wAge').value = ''; });
-$('wAge').addEventListener('input', () => { if ($('wAge').value) $('wDob').value = ''; });
-$('wMax').addEventListener('focus', () => document.querySelector('input[name=wMethod][value=max]').checked = true);
-$('wLt2').addEventListener('focus', () => document.querySelector('input[name=wMethod][value=lt2]').checked = true);
-// returning user: load profiles and plans from their folder; done if it had profiles
-$('wLoad').onclick = async () => {
-  await pickDir();
-  if (dirHandle && state.profiles.some(p => p.dob)) { saveState(); $('welcomeDlg').close(); toast(`Welcome back, ${profile().name}!`); }
-};
-$('wSkip').onclick = () => { saveState(); $('welcomeDlg').close(); };
-$('wNext').onclick = () => {
-  const m = wMethod();
-  if (!wDob()) { alert('Please enter your date of birth or your age.'); $('wAge').focus(); return; }
-  if (m === 'max' && !(+$('wMax').value >= 120)) { alert('Enter your max heart rate, or choose "my age".'); $('wMax').focus(); return; }
-  if (m === 'lt2' && !(+$('wLt2').value >= 90)) { alert('Enter your threshold (LT2) heart rate, or choose "my age".'); $('wLt2').focus(); return; }
-  const p = wProfile();
-  // replace the untouched starter profile, keep any real ones (e.g. loaded from a folder)
-  state.profiles = [...state.profiles.filter(x => x.dob), p]; state.activeId = p.id;
-  const lvl = document.querySelector('input[name=wLevel]:checked').value;
-  if (PLANS.some(x => x.id === LEVEL_PLAN[lvl])) state.planId = LEVEL_PLAN[lvl];
-  saveState(); announcedZone = null; session.plan = null; fillProfileSel(); fillPlanSel(); render();
-  if (dirHandle) { saveProfilesToDisk(); $('welcomeDlg').close(); toast(`Profile “${p.name}” saved`); return; }
-  $('wStep1').style.display = 'none'; $('wStep2').style.display = '';
-};
-$('wLater').onclick = () => $('welcomeDlg').close();
-$('wPick').onclick = async () => {
-  if (!window.showDirectoryPicker) return;
-  try {
-    const h = await showDirectoryPicker({ id: 'hrzc', mode: 'readwrite' });
-    dirHandle = h; await kv('readwrite', st => st.put(dirHandle, 'dir'));
-    // add the new profile to profiles already in the folder (never overwrite them), then load the folder's plans
-    const pj = await readJson('profiles.json'), mine = profile();
-    if (Array.isArray(pj?.profiles) && pj.profiles.length) {
-      const known = pj.profiles.map(x => ({ ...defaultProfile(x.name || 'Profile'), ...x }));
-      state.profiles = known.some(x => x.name === mine.name) ? known : [...known, mine];
-      state.activeId = (state.profiles.find(x => x.name === mine.name) || mine).id; saveState();
-    }
-    await saveProfilesToDisk(); await syncFromDisk({ profiles: false });
-    $('welcomeDlg').close();
-  } catch (e) { if (e.name !== 'AbortError') toast('Folder error: ' + e.message, true); }
-  updateDirBtn(); renderDirDlg();
-};
-$('welcomeDlg').addEventListener('close', saveState);   // closing it any way (also Esc) counts as visited
-if (FIRST_VISIT) setTimeout(openWelcome, 300);
 
 // ---------- wiring ----------
 $('connectBtn').onclick = connect;

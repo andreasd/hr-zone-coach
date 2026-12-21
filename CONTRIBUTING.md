@@ -30,7 +30,7 @@ Node 18 or newer, no `npm install`. On a Mac without Node, the built-in JavaScri
 
 Run it from the repository root. It prints `ok` or `FAIL` per test and exits non-zero on failure. GitHub Actions runs the same command on every push and pull request.
 
-How it works: `tests/run.js` takes the `<script>` out of `index.html` and runs it with `tests/browser-stub.js`, a tiny stand-in for the browser (elements, `localStorage`, a controllable clock; no drawing, Bluetooth, audio or folders). `tests/app.test.js` then checks the logic: zones, plan parsing and validation, targets, the warm-up option, linked bands, the steady window, the profile dialog, the welcome flow and CSV output.
+How it works: `tests/run.js` takes the `<script>` out of `index.html` and runs it with `tests/browser-stub.js`, a tiny stand-in for the browser (elements, `localStorage`, a controllable clock; no drawing, Bluetooth, audio or folders). `tests/app.test.js` then checks the logic: zones, plan parsing and validation, scheduled and per-profile plans (and the plan dropdown), targets, the warm-up option, linked bands, the steady window, the profile dialog, the plan editor's grouping, choosing a folder that already has data, CSV output and reading session CSVs back for History.
 
 When you change behaviour, add or update a test. Use made-up data only, never real people's profiles or sessions. Visual changes (canvas drawing, layout) aren't covered: check them in the browser with the simulated monitor, including a narrow window.
 
@@ -41,18 +41,18 @@ The file is split into sections marked with comment headers:
 | Section | What it holds |
 |---|---|
 | `<style>` | All CSS. Layout is a CSS grid in `main`; the HR block is `#hero`. |
-| Markup | Header bar, plan bar, HR block, zone ladder, graph, then the dialogs (profile, finish, plan editor, data folder, welcome, about, history). |
+| Markup | Header bar, plan bar, HR block, zone ladder, graph, then the dialogs (profile, finish, plan editor, data folder, folder-has-data, about, history). |
 | `constants`, `state` | Zone colours and defaults, `localStorage` keys, `defaultProfile()` (the full profile shape), zone maths (`zoneBounds`, `zoneOf`). |
-| `plans` | Built-in plans, the warm-up option, `plans.json` reading/writing and validation (`plansFromJson`, `plansToJson`), targets (`segTarget`), plan bar and strip. |
+| `plans` | Built-in plans, the warm-up option, `plans.json` reading/writing and validation (`plansFromJson`, `plansToJson`), scheduling and profile links (`planActive`, `planForProfile`), targets (`segTarget`), the plan dropdown (`fillPlanSel`), plan bar and strip. |
 | `live HR`, `Bluetooth` | Heart-rate input (`onHR`), the Bluetooth connection and the simulated monitor. |
 | `audio & voice`, `cue logic` | Beeps, speech, zone announcements and the steady window (`settledZone`). |
 | `session` | Start, pause, finish, per-second recording, calories. |
 | `rolling HR tape` | Canvas drawing of the horizontal and vertical tapes. |
 | `plan messages`, `rendering` | Message banner, main render loop, graph (`drawChart`), linked bands (`planBand`, `effTarget`). |
-| `profile dialog`, `history dialog` | Those dialogs. |
-| `CSV files in a local folder` | Data folder (File System Access API), `profiles.json`, `plans.json` and session CSVs. |
+| `profile dialog`, `history dialog` | Those dialogs. History merges browser sessions with session CSVs read from the data folder (`sessionFromCsv`, `loadDiskSessions`). |
+| `CSV files in a local folder` | Data folder (File System Access API): choosing one (`pickDir`, `adoptFolder`, the folder-has-data dialog `askMerge`), `profiles.json`, `plans.json` and session CSVs (`<profile id>/<date_time>.csv`). |
 | `plan editor` | The plan editor dialog. |
-| `first visit`, `wiring` | Welcome dialog, button handlers, keyboard shortcuts, the 1-second timer. |
+| `wiring` | Button handlers, keyboard shortcuts, the 1-second timer. |
 
 ## Guidelines
 

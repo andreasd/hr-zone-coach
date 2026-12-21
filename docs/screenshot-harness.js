@@ -1,6 +1,6 @@
 // Screenshot harness: a made-up rower, Athlete threshold plan, simulated monitor, fast-forwarded to mid-session
 setTimeout(() => {
-  $('welcomeDlg').close(); $('btNotice').style.display = 'none';
+  $('btNotice').style.display = 'none';
   updateDirBtn = () => {}; $('dirBtn').classList.remove('warn');   // no "choose a data folder" dot in the picture
   const p = { ...defaultProfile('Alex'), dob: '1984-05-12', sex: 'm', weight: 82 };
   state.profiles = [p]; state.activeId = p.id; state.planId = 'athlete-threshold'; state.settings.warmup = 'full';
