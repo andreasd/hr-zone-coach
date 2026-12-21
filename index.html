@@ -352,6 +352,10 @@
   <div class="pe-top">
     <select id="peSel" title="Plan to edit"></select>
     <input id="peName" type="text" placeholder="Plan name" style="flex:1;min-width:240px">
+    <label title="Dates this plan is offered on, both included. Leave empty to offer it every day.">Active
+      <input id="peFrom" type="date"> to <input id="peTo" type="date"></label>
+    <label title="Shared plans are offered to every profile. A plan for one profile is hidden from the others.">For
+      <select id="peProfile"></select></label>
     <button id="peNew">+ New</button>
     <button id="peDup">⧉ Duplicate</button>
     <button id="peDel" class="danger">Delete</button>
@@ -519,7 +523,7 @@ function loadState() {
   try { const s = JSON.parse(localStorage.getItem(LS_STATE)); if (s && s.profiles?.length) return s; } catch {}
   const p = defaultProfile();
   return { profiles: [p], activeId: p.id,
-    planId: 'free', settings: { warmup: 'full' } };   // settings: app-wide options
+    planId: 'free', settings: { warmup: 'full', showAllPlans: false } };   // settings: app-wide options
 }
 function saveState() { localStorage.setItem(LS_STATE, JSON.stringify(state)); }
 const profile = () => state.profiles.find(p => p.id === state.activeId) || state.profiles[0];
@@ -603,7 +607,20 @@ function configuredPlan() {
   if (planCache.key !== key || planCache.src !== PLANS) planCache = { key, src: PLANS, v: applyWarmup(basePlan(), warmMode()) };
   return planCache.v;
 }
-// ---- plans.json format: { version, plans: [{ id, name, segments: [{ label, duration: "m:ss" | seconds, zones: 2 | [1, 2], spm?, note? }] }] }
+// ---- plans.json format: { version, plans: [{ id, name, from?, to?, profile?, segments: [{ label, duration: "m:ss" | seconds, zones: 2 | [1, 2], spm?, note? }] }] }
+// Scheduling: "from" / "to" are local dates "YYYY-MM-DD", both included. A plan without them is always active.
+const isDay = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
+  && (([y, m, d]) => (x => x.getFullYear() === y && x.getMonth() === m - 1 && x.getDate() === d)(new Date(y, m - 1, d)))(v.split('-').map(Number));
+const dayStr = (d = new Date(Date.now())) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const isScheduled = p => !!(p.from || p.to);
+// "profile": a profile's name (case ignored) or id. Such a plan is offered to that profile only; without it the plan is shared.
+const planForProfile = (pl, pr) => !pl.profile || pl.profile === pr.id || pl.profile.trim().toLowerCase() === pr.name.trim().toLowerCase();
+const planActive = (p, day = dayStr()) => (!p.from || p.from <= day) && (!p.to || day <= p.to);
+function fmtWindow(p, day = dayStr()) {   // "21 Dec", "21 Dec – 3 Jan", "from 21 Dec", "until 3 Jan" (year shown when not this year)
+  const f = v => { const [y, m, d] = v.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString([], { day: 'numeric', month: 'short', ...(v.slice(0, 4) !== day.slice(0, 4) ? { year: 'numeric' } : {}) }); };
+  return p.from && p.to ? (p.from === p.to ? f(p.from) : `${f(p.from)} – ${f(p.to)}`) : p.from ? 'from ' + f(p.from) : p.to ? 'until ' + f(p.to) : '';
+}
 const fmtDur = d => `${Math.floor(d / 60)}:${String(d % 60).padStart(2, '0')}`;
 const parseDur = d => typeof d === 'number' ? Math.round(d) : /^\s*\d+\s*$/.test(String(d)) ? +d
   : /^\s*\d+:\d{1,2}\s*$/.test(String(d)) ? (([m, s]) => +m * 60 + +s)(String(d).split(':')) : NaN;
@@ -613,6 +630,7 @@ const fmtAt = a => (a < 0 ? '-' : '') + fmtDur(Math.abs(a));
 const msgToJson = m => ({ at: fmtAt(m.at), ...(m.dur ? { duration: fmtDur(m.dur) } : {}), text: m.text, ...(m.speak ? { speak: true } : {}) });
 function plansToJson(list) {
   return { version: 1, plans: list.filter(p => p.segs.length).map(p => ({ id: p.id, name: p.name,
+    ...(p.from ? { from: p.from } : {}), ...(p.to ? { to: p.to } : {}), ...(p.profile ? { profile: p.profile } : {}),
     segments: p.segs.map(s => ({ label: s.label, duration: fmtDur(s.dur),
       ...(s.t.type === 'pct' ? { pct: s.t.range } : s.t.type === 'bpm' ? { bpm: s.t.range } : { zones: s.z[0] === s.z[1] ? s.z[0] : s.z }),
       ...(s.t.type === 'within' ? { within: s.t.range } : {}),
@@ -624,6 +642,11 @@ function plansFromJson(o) {
   (Array.isArray(o?.plans) ? o.plans : []).forEach((pj, i) => {
     const where = `plan ${i + 1}${pj?.name ? ' “' + pj.name + '”' : ''}`;
     if (!pj || !pj.name || !Array.isArray(pj.segments) || !pj.segments.length) { errors.push(where + ': needs name and segments'); return; }
+    const day = v => v == null || v === '' ? '' : isDay(v) ? v : null, from = day(pj.from), to = day(pj.to);
+    if (from === null || to === null) { errors.push(where + ': "from" and "to" must be dates like "2026-12-24"'); return; }
+    if (from && to && to < from) { errors.push(where + ': "to" is before "from"'); return; }
+    if (pj.profile != null && typeof pj.profile !== 'string') { errors.push(where + ': "profile" must be a profile name'); return; }
+    const prof = (pj.profile || '').trim();
     const segs = [];
     for (const [k, sj] of pj.segments.entries()) {
       const bad = msg => { errors.push(`${where}, segment ${k + 1}: ${msg}`); };
@@ -662,7 +685,7 @@ function plansFromJson(o) {
         ...(typeof sj.warmup === 'boolean' ? { warmup: sj.warmup } : {}) });
     }
     let id = String(pj.id || pj.name).trim(); while (ids.has(id)) id += '_'; ids.add(id);
-    plans.push({ id, name: String(pj.name), segs });
+    plans.push({ id, name: String(pj.name), ...(from ? { from } : {}), ...(to ? { to } : {}), ...(prof ? { profile: prof } : {}), segs });
   });
   return { plans, errors };
 }
@@ -793,15 +816,33 @@ function setHint(tg) {
   hero.classList.toggle('off-hi', cls === 'hi'); hero.classList.toggle('off-lo', cls === 'lo');
 }
 const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
+const byDate = (a, b) => (a.from || '').localeCompare(b.from || '') || (a.to || '\uffff').localeCompare(b.to || '\uffff') || byName(a, b);
+// Only plans shared or linked to the current profile are listed. Plans scheduled for today come first, then the unscheduled ones.
+// Plans for other dates are hidden unless "Show all plans" is on.
+let planDay = '';
+const planVisible = (p, day, all = !!state.settings.showAllPlans) => p === FREE_PLAN || (planForProfile(p, profile()) && (all || planActive(p, day)));
 function fillPlanSel() {
-  const sorted = [FREE_PLAN, ...PLANS.filter(p => p !== FREE_PLAN).sort(byName)];
-  $('planSel').innerHTML = sorted.map(p => { const e = applyWarmup(p, warmMode());
-    return `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}${p.segs.length ? ` (${Math.round(planTotal(e) / 60)} min)` : ''}</option>`; }).join('');
+  const day = planDay = dayStr(), all = !!state.settings.showAllPlans, rest = PLANS.filter(p => p !== FREE_PLAN && planForProfile(p, profile()));
+  const today = rest.filter(p => isScheduled(p) && planActive(p, day)).sort(byDate), always = rest.filter(p => !isScheduled(p)).sort(byName);
+  const other = rest.filter(p => !planActive(p, day)).sort(byDate);
+  // the selected plan is hidden (another profile's, or not for today): switch to today's plan, or a free session
+  // (never during or right after a session)
+  if (!planVisible(basePlan(), day, all) && !(session.active || session.elapsed > 0)) {
+    state.planId = (today[0] || FREE_PLAN).id; session.plan = null; lastBlockIdx = -1; saveState();
+  }
+  const opt = p => { const e = applyWarmup(p, warmMode()), w = fmtWindow(p, day);
+    return `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}${p.segs.length ? ` (${Math.round(planTotal(e) / 60)} min)` : ''}${w ? ' · ' + escapeHtml(w) : ''}</option>`; };
+  const group = (label, list) => list.length ? `<optgroup label="${label}">${list.map(opt).join('')}</optgroup>` : '';
+  $('planSel').innerHTML = opt(FREE_PLAN) + (today.length ? group('Today', today) + group('Any day', always) : always.map(opt).join(''))
+    + (all ? group('Other dates', other) : '')
+    + (other.length ? `<option value="__all">${all ? 'Show only today’s plans' : `Show all plans (${other.length} for other dates)…`}</option>` : '');
   $('planSel').value = plan().id;
   $('warmSel').value = warmMode();
   $('warmSel').classList.toggle('hidden', !basePlan().segs.some(isWarmup));
 }
-$('planSel').onchange = e => { state.planId = e.target.value; session.plan = null; saveState(); lastBlockIdx = -1; fillPlanSel(); render(); };
+$('planSel').onchange = e => {
+  if (e.target.value === '__all') { state.settings.showAllPlans = !state.settings.showAllPlans; saveState(); fillPlanSel(); render(); return; }
+  state.planId = e.target.value; session.plan = null; saveState(); lastBlockIdx = -1; fillPlanSel(); render(); };
 $('warmSel').onchange = e => { state.settings.warmup = e.target.value; session.plan = null; saveState(); lastBlockIdx = -1; fillPlanSel(); render(); };
 // Skip: end the current block now (it keeps the time already spent; a block skipped in its first second is dropped)
 // Press repeatedly to skip several blocks (e.g. straight to the cool-down).
@@ -1566,7 +1607,7 @@ $('pSave').onclick = () => {
   if (f.some((v, i) => i && v <= f[i - 1])) { showProfileTab('zones'); alert('Zone "From %" values must increase from Z1 to Z5.'); return; }
   const i = state.profiles.findIndex(p => p.id === draft.id);
   if (i >= 0) state.profiles[i] = draft; else state.profiles.push(draft);
-  state.activeId = draft.id; saveState(); persistProfilesOnSave(); fillProfileSel(); announcedZone = null; $('profileDlg').close(); render();
+  state.activeId = draft.id; saveState(); persistProfilesOnSave(); fillProfileSel(); fillPlanSel(); announcedZone = null; $('profileDlg').close(); render();
 };
 // switching to/from LT2 loads that method's default percentages
 const METHOD_PCTS = { max: [50, 60, 70, 80, 90], hrr: [50, 60, 70, 80, 90], lt2: [65, 75, 86, 96, 102] };
@@ -1582,10 +1623,10 @@ $('pNew').onclick = () => { $('profileDlg').close(); openProfile(defaultProfile(
 $('pDelete').onclick = () => {
   if (!confirm(`Delete profile "${draft.name}"?`)) return;
   state.profiles = state.profiles.filter(p => p.id !== draft.id); state.activeId = state.profiles[0].id;
-  saveState(); saveProfilesToDisk(); fillProfileSel(); $('profileDlg').close(); render();
+  saveState(); saveProfilesToDisk(); fillProfileSel(); fillPlanSel(); $('profileDlg').close(); render();
 };
 $('editProfileBtn').onclick = () => openProfile(profile());
-$('profileSel').onchange = e => { state.activeId = e.target.value; saveState(); saveProfilesToDisk(); announcedZone = null; render(); };
+$('profileSel').onchange = e => { state.activeId = e.target.value; saveState(); saveProfilesToDisk(); announcedZone = null; fillPlanSel(); render(); };
 
 // ---------- profile dialog: Test cues ----------
 $('sTest').onclick = () => {          // test with the values in the dialog, before saving
@@ -1805,7 +1846,11 @@ function rowToJson(r) {
     ...(String(m.duration).trim() ? { duration: String(m.duration).trim() } : {}), text: m.text, ...(m.speak ? { speak: true } : {}) }));
   return o;
 }
-const edPlanJson = ep => ({ id: ep.id, name: ep.name.trim(), segments: ep.rows.map(rowToJson) });
+const edPlanJson = ep => ({ id: ep.id, name: ep.name.trim(), ...(ep.from ? { from: ep.from } : {}), ...(ep.to ? { to: ep.to } : {}),
+  ...(ep.profile ? { profile: ep.profile } : {}), segments: ep.rows.map(rowToJson) });
+// a linked plan's profile as it is named now (the link may be a profile id), or the link itself when no such profile is here
+const profileLabel = link => (state.profiles.find(pr => planForProfile({ profile: link }, pr)) || { name: link }).name;
+const peOptText = p => [p.name || '(unnamed)', p.profile ? 'for ' + profileLabel(p.profile) : '', fmtWindow(p)].filter(Boolean).join(' · ');
 function uniquePlanId(name) {
   const base = (name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'plan').slice(0, 40);
   const used = new Set(['free', ...ed.plans.map(p => p.id)]);
@@ -1813,7 +1858,8 @@ function uniquePlanId(name) {
   return id;
 }
 function openPlanEditor() {
-  ed.plans = PLANS.filter(p => p.segs.length).sort(byName).map(p => ({ id: p.id, name: p.name, rows: p.segs.map(segToRow) }));
+  ed.plans = PLANS.filter(p => p.segs.length).sort(byName).map(p => ({ id: p.id, name: p.name, from: p.from || '', to: p.to || '', profile: p.profile || '',
+    rows: p.segs.map(segToRow) }));
   const i = ed.plans.findIndex(p => p.id === state.planId);
   ed.cur = i >= 0 ? i : 0;
   if (!ed.plans.length) newPlan();
@@ -1821,7 +1867,7 @@ function openPlanEditor() {
 }
 function newPlan() {
   const name = 'New plan';
-  ed.plans.push({ id: uniquePlanId(name), name, rows: [
+  ed.plans.push({ id: uniquePlanId(name), name, from: '', to: '', profile: '', rows: [
     { label: 'Warm-up', duration: '5:00', kind: 'zones', zlo: 1, zhi: 2, wlo: 25, whi: 75, lo: '', hi: '', spm: '18–20', note: '', warmup: 'auto' },
     { label: 'Steady', duration: '10:00', kind: 'zones', zlo: 2, zhi: 2, wlo: 25, whi: 75, lo: '', hi: '', spm: '20–22', note: '', warmup: 'auto' },
     { label: 'Cool-down', duration: '3:00', kind: 'zones', zlo: 1, zhi: 2, wlo: 25, whi: 75, lo: '', hi: '', spm: '18', note: '', warmup: 'auto' }] });
@@ -1829,10 +1875,17 @@ function newPlan() {
 }
 function peRender() {
   const ep = ed.plans[ed.cur];
-  $('peSel').innerHTML = ed.plans.map((p, i) => `<option value="${i}">${escapeHtml(p.name || '(unnamed)')}</option>`).join('');
+  $('peSel').innerHTML = ed.plans.map((p, i) => `<option value="${i}">${escapeHtml(peOptText(p))}</option>`).join('');
   $('peSel').value = ed.cur;
   $('peName').value = ep ? ep.name : '';
-  $('peDel').disabled = $('peDup').disabled = $('peName').disabled = $('peAdd').disabled = !ep;
+  $('peFrom').value = ep ? ep.from : ''; $('peTo').value = ep ? ep.to : '';
+  // options: shared, every profile by name, and a link to a profile that isn't here (kept as it is)
+  const link = ep?.profile || '', known = !link || state.profiles.some(pr => planForProfile({ profile: link }, pr));
+  $('peProfile').innerHTML = '<option value="">All profiles (shared)</option>'
+    + state.profiles.map(pr => `<option value="${escapeHtml(pr.name)}">${escapeHtml(pr.name)}</option>`).join('')
+    + (known ? '' : `<option value="${escapeHtml(link)}">${escapeHtml(link)} (no such profile here)</option>`);
+  $('peProfile').value = known && link ? profileLabel(link) : link;
+  $('peDel').disabled = $('peDup').disabled = $('peName').disabled = $('peFrom').disabled = $('peTo').disabled = $('peProfile').disabled = $('peAdd').disabled = !ep;
   const basis = basisName(profile());
   const opt = (v, cur, text = v) => `<option value="${v}"${String(v) === String(cur) ? ' selected' : ''}>${text}</option>`;
   const zsel = (f, v) => `<select data-f="${f}">${[1, 2, 3, 4, 5].map(n => opt(n, v)).join('')}</select>`;
@@ -1927,11 +1980,14 @@ $('peAdd').onclick = () => {
   $('peRows').lastElementChild?.querySelector('input')?.focus();
 };
 $('peSel').onchange = e => { ed.cur = +e.target.value; peRender(); };
-$('peName').oninput = e => { ed.plans[ed.cur].name = e.target.value; $('peSel').options[ed.cur].textContent = e.target.value || '(unnamed)'; peRefresh(); };
+$('peName').oninput = e => { ed.plans[ed.cur].name = e.target.value; $('peSel').options[ed.cur].textContent = peOptText(ed.plans[ed.cur]); peRefresh(); };
+$('peProfile').onchange = e => { ed.plans[ed.cur].profile = e.target.value; $('peSel').options[ed.cur].textContent = peOptText(ed.plans[ed.cur]); };
+$('peFrom').oninput = $('peTo').oninput = e => {
+  ed.plans[ed.cur][e.target.id === 'peFrom' ? 'from' : 'to'] = e.target.value; $('peSel').options[ed.cur].textContent = peOptText(ed.plans[ed.cur]); peRefresh(); };
 $('peNew').onclick = () => { newPlan(); peRender(); $('peName').select(); };
 $('peDup').onclick = () => {
   const src = ed.plans[ed.cur], name = src.name + ' (copy)';
-  ed.plans.splice(ed.cur + 1, 0, { id: uniquePlanId(name), name, rows: src.rows.map(cloneRow) }); ed.cur++; peRender(); $('peName').select();
+  ed.plans.splice(ed.cur + 1, 0, { id: uniquePlanId(name), name, from: src.from, to: src.to, profile: src.profile, rows: src.rows.map(cloneRow) }); ed.cur++; peRender(); $('peName').select();
 };
 $('peDel').onclick = () => {
   if (!confirm(`Delete plan “${ed.plans[ed.cur].name}”? (Nothing is changed until you click Save.)`)) return;
@@ -2065,7 +2121,7 @@ window.addEventListener('resize', render);
 if (!navigator.bluetooth) $('btNotice').style.display = 'block';
 
 fillProfileSel(); fillPlanSel(); updateButtons(); render();
-setInterval(() => { sessionTick(); planTick(); msgTick(); cueTick(); render(); }, 1000);
+setInterval(() => { if (dayStr() !== planDay && !session.active) fillPlanSel(); sessionTick(); planTick(); msgTick(); cueTick(); render(); }, 1000);
 requestAnimationFrame(drawTape);
 </script>
 </body>

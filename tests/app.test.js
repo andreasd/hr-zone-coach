@@ -197,3 +197,81 @@ test('CSV values are quoted only when needed', () => {
   eq(csvRow([1, 'a', 'x,y', 'say "hi"', null, 'two\nlines']), '1,a,"x,y","say ""hi""",,"two\nlines"');
   eq(safeName(' Anna / Bike '), 'Anna_Bike');
 });
+
+// ---------- scheduled plans ----------
+test('plans can be scheduled with from / to dates', () => {
+  const seg = [{ duration: 60, zones: 1 }];
+  const plans = usePlans({ plans: [
+    { id: 'always', name: 'Always', segments: seg },
+    { id: 'nulls', name: 'Nulls', from: null, to: null, segments: seg },
+    { id: 'day', name: 'Day', from: '2026-12-24', to: '2026-12-24', segments: seg },
+    { id: 'span', name: 'Span', from: '2026-12-20', to: '2027-01-02', segments: seg },
+    { id: 'after', name: 'After', from: '2027-01-03', segments: seg },
+  ] });
+  const active = day => plans.filter(p => planActive(p, day)).map(p => p.id);
+  eq(active('2026-12-19'), ['always', 'nulls']);
+  eq(active('2026-12-24'), ['always', 'nulls', 'day', 'span']);
+  eq(active('2027-01-02'), ['always', 'nulls', 'span']);
+  eq(active('2027-01-03'), ['always', 'nulls', 'after']);
+  eq(plans.map(isScheduled), [false, false, true, true, true]);
+  eq(plansToJson(plans).plans.map(p => [p.from, p.to]), [[undefined, undefined], [undefined, undefined],
+    ['2026-12-24', '2026-12-24'], ['2026-12-20', '2027-01-02'], ['2027-01-03', undefined]]);
+  eq(usePlans(plansToJson(plans)), plans, 'round trip');
+  ok(DEFAULT_PLANS.every(p => !isScheduled(p)), 'built-in plans are always offered');
+});
+
+test('bad schedule dates are reported', () => {
+  const seg = [{ duration: 60, zones: 1 }];
+  const { plans, errors } = plansFromJson({ plans: [
+    { name: 'Bad day', from: '2026-02-30', segments: seg },
+    { name: 'Wrong format', to: '24.12.2026', segments: seg },
+    { name: 'Backwards', from: '2026-12-24', to: '2026-12-23', segments: seg },
+  ] });
+  eq(plans.length, 0);
+  eq(errors, ['plan 1 “Bad day”: "from" and "to" must be dates like "2026-12-24"',
+    'plan 2 “Wrong format”: "from" and "to" must be dates like "2026-12-24"', 'plan 3 “Backwards”: "to" is before "from"']);
+});
+
+test('plan selector hides plans for other dates unless all are shown', () => {
+  const seg = [{ duration: 60, zones: 1 }], day = dayStr();
+  PLANS = [FREE_PLAN, ...usePlans({ plans: [
+    { id: 'always', name: 'Always', segments: seg },
+    { id: 'today', name: 'Today', from: day, to: day, segments: seg },
+    { id: 'past', name: 'Past', from: '2000-01-01', to: '2000-01-02', segments: seg },
+  ] })];
+  state.settings.showAllPlans = false; state.planId = 'past';
+  fillPlanSel();
+  const html = $('planSel').innerHTML;
+  eq(state.planId, 'today', 'a hidden selection switches to today’s plan');
+  ok(html.includes('value="always"') && html.includes('value="today"') && !html.includes('value="past"'), html);
+  ok(html.includes('Show all plans (1 for other dates)'), 'toggle offered');
+  state.settings.showAllPlans = true; state.planId = 'past';
+  fillPlanSel();
+  ok($('planSel').innerHTML.includes('value="past"'), 'shown with all plans');
+  eq(state.planId, 'past', 'selection kept');
+  state.settings.showAllPlans = false; PLANS = [FREE_PLAN, ...DEFAULT_PLANS]; state.planId = 'free';
+});
+
+// ---------- plans for one profile ----------
+test('a plan linked to a profile is offered to that profile only', () => {
+  const seg = [{ duration: 60, zones: 1 }], anna = person({ name: 'Anna' }), ben = person({ name: 'Ben' });
+  const plans = usePlans({ plans: [
+    { id: 'shared', name: 'Shared', segments: seg },
+    { id: 'anna', name: 'For Anna', profile: ' anna ', segments: seg },
+    { id: 'ben', name: 'For Ben', profile: ben.id, segments: seg },
+  ] });
+  eq(plans.map(p => p.profile), [undefined, 'anna', ben.id]);
+  eq(plans.filter(p => planForProfile(p, anna)).map(p => p.id), ['shared', 'anna']);
+  eq(plans.filter(p => planForProfile(p, ben)).map(p => p.id), ['shared', 'ben']);
+  eq(usePlans(plansToJson(plans)), plans, 'round trip');
+  ok(plansFromJson({ plans: [{ name: 'X', profile: 7, segments: seg }] }).errors[0].endsWith('"profile" must be a profile name'), 'bad profile');
+
+  const saved = { profiles: state.profiles, activeId: state.activeId };
+  state.profiles = [anna, ben]; state.activeId = anna.id; state.settings.showAllPlans = true;
+  PLANS = [FREE_PLAN, ...plans]; state.planId = 'ben';
+  fillPlanSel();
+  const html = $('planSel').innerHTML;
+  ok(html.includes('value="anna"') && html.includes('value="shared"') && !html.includes('value="ben"'), html);
+  eq(state.planId, 'free', 'another profile’s plan is never selected, even with all plans shown');
+  Object.assign(state, saved); state.settings.showAllPlans = false; PLANS = [FREE_PLAN, ...DEFAULT_PLANS]; state.planId = 'free';
+});

@@ -120,6 +120,8 @@ Each zone runs from its own start up to 1 bpm below the next zone's start. Z5 ru
 Click **✎** next to the plan selector. You can't open it during a session.
 
 - **Choose a plan** in the dropdown. Rename it in the name field, or use **+ New**, **⧉ Duplicate** and **Delete**.
+- **Active** sets the dates the plan is offered on (see [Scheduled plans](#scheduled-plans)). Leave both empty to offer it every day.
+- **For** shares the plan with all profiles, or links it to one profile (see [Plans for one profile](#plans-for-one-profile)).
 - **Segments** are one row each: label, duration (`m:ss` or seconds), target type and target, cadence, note and warm-up flag.
   Use ↑ ↓ to reorder, ⧉ to duplicate and ✕ to delete. **+ Add segment** copies the last row.
 - **Target types** are the same as in the file format below: *Zones*, *Part of zone* (`within`), *% of max HR / HRR / LT2* (`pct`) and *Fixed bpm*.
@@ -154,7 +156,28 @@ You can still edit `plans.json` by hand. Both use the format below.
 |---|---|---|
 | `id` | no | Stable identifier. Defaults to the name. Must be unique. |
 | `name` | yes | What the Plan dropdown shows. |
+| `from` | no | First day the plan is offered, `"YYYY-MM-DD"`. Missing or `null`: no start date. |
+| `to` | no | Last day the plan is offered, `"YYYY-MM-DD"` (included). Missing or `null`: no end date. |
+| `profile` | no | Name of the profile the plan is for (case ignored), or its id. Missing or `null`: shared with all profiles. |
 | `segments` | yes | Blocks in order. The plan ends when the last block ends, and the session keeps recording until you press Finish. |
+
+### Scheduled plans
+
+A coach can write a plan for an exact day or a span of days with `from` and `to`. Both days are included, and dates are local to the computer running the app. A plan with neither is offered every day, like the built-in plans.
+
+```json
+{ "id": "mon-intervals", "name": "Monday intervals", "from": "2026-12-28", "to": "2026-12-28", "segments": [ … ] },
+{ "id": "holiday-base", "name": "Holiday base week", "from": "2026-12-24", "to": "2027-01-01", "segments": [ … ] }
+```
+
+The plan dropdown lists today's scheduled plans first (under **Today**), then the plans for any day. Plans for other dates are hidden. Choose **Show all plans…** at the bottom of the list to see them too (under **Other dates**, with their dates), and **Show only today's plans** to hide them again.
+If the selected plan isn't for today, the app switches to today's first scheduled plan, or to a free session.
+
+### Plans for one profile
+
+Set `"profile": "Anna"` and the plan is offered only when the profile named Anna is selected. Other profiles don't see it, even with **Show all plans**. Plans without `profile` are shared. This combines with `from` / `to`, so a coach can write a dated plan for each athlete in one `plans.json`.
+
+The link is the profile's name, so renaming the profile hides its plans until you update `profile` (or pick the profile again under **For** in the plan editor). The plan editor lists every plan, and shows which profile each one is for.
 
 ### Segment fields
 
