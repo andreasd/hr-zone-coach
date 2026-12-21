@@ -275,3 +275,37 @@ test('a plan linked to a profile is offered to that profile only', () => {
   eq(state.planId, 'free', 'another profile’s plan is never selected, even with all plans shown');
   Object.assign(state, saved); state.settings.showAllPlans = false; PLANS = [FREE_PLAN, ...DEFAULT_PLANS]; state.planId = 'free';
 });
+
+test('plan editor groups plans by profile, shared first', () => {
+  const saved = { profiles: state.profiles, activeId: state.activeId }, ben = person({ name: 'Ben' });
+  state.profiles = [person({ name: 'Anna' }), ben]; state.activeId = state.profiles[0].id;
+  ed.plans = [{ name: 'B1', profile: ben.id }, { name: 'S1' }, { name: 'A1', profile: 'anna' }, { name: 'Z1', profile: 'Zoe' }]
+    .map(p => ({ id: p.name, from: '', to: '', profile: '', rows: [], ...p }));
+  ed.cur = 0; fillPeSel();
+  const groups = [...$('peSel').innerHTML.matchAll(/<optgroup label="([^"]*)">(.*?)<\/optgroup>/g)].map(m => [m[1], [...m[2].matchAll(/>([^<]+)<\/option>/g)].map(x => x[1])]);
+  eq(groups, [['Shared', ['S1']], ['Anna', ['A1']], ['Ben', ['B1']], ['Zoe (no such profile here)', ['Z1']]]);
+  Object.assign(state, saved); ed.plans = [];
+});
+
+// ---------- History from session CSVs ----------
+test('CSV parser handles quotes, commas and line breaks', () => {
+  eq(parseCsv('a,"b,c","say ""hi"""\r\n1,"two\nlines",\n'), [['a', 'b,c', 'say "hi"'], ['1', 'two\nlines', '']]);
+});
+
+test('a session CSV becomes a History record', () => {
+  const head = ['timestamp', 'elapsed_s', 'session_id', 'profile_id', 'profile_name', 'age', 'max_hr_setting', 'zone_method', 'lt2_hr', 'plan', 'block',
+    'target_lo', 'target_hi', 'hr', 'zone', 'source'];
+  const row = (sec, block, lo, hi, hr, zone) => csvRow([`2026-12-19T09:00:${String(sec).padStart(2, '0')}+01:00`, sec, 's-1', 'p-zoe', 'Zoe', 40, 180,
+    'max', '', 'Steady, easy', block, lo, hi, hr, zone, hr ? 'Simulated' : '']);
+  const text = [csvRow(head), row(1, 'Warm-up', 90, 125, 100, 1), row(2, 'Warm-up', 90, 125, '', ''), row(3, 'Main', 108, 125, 120, 2),
+    row(4, 'Main', 108, 125, 130, 3)].join('\n') + '\n';
+  const s = sessionFromCsv(text);
+  eq([s.id, s.profile, s.plan, s.duration, s.source], ['s-1', 'Zoe', 'Steady, easy', 4, 'Simulated']);
+  eq(s.start, Date.parse('2026-12-19T09:00:00+01:00'), 'start is one second before the first row');
+  eq(s.hr, [100, null, 120, 130]);
+  eq(s.zoneSecs, [0, 1, 1, 1, 0, 0]);
+  eq([s.avg, s.max, s.kcal], [117, 130, null], 'no calories for a profile that is not here');
+  eq(s.bounds, zoneBounds(person()), 'zones from the file’s max HR');
+  eq(s.band.map(r => [r.s, r.e, r.label, r.lo, r.hi]), [[0, 2, 'Warm-up', 90, 125], [2, 4, 'Main', 108, 125]]);
+  eq(sessionFromCsv('not,a,session\n1,2,3\n'), null, 'other CSVs are ignored');
+});

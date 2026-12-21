@@ -74,11 +74,15 @@ Click **📁** and choose a folder. The app keeps everything there:
 <data folder>/
   profiles.json              profiles: written every time you press Save in the profile dialog
   plans.json                 workout plans: edit by hand, then 📁 → Reload from folder
-  <profile name>/
+  <profile id>/
     2026-12-19_09-00-00.csv  one file per finished session, one row per second
 ```
 
+Session folders are named after the profile's `id` (from `profiles.json`), not its name, so you can rename a profile freely. History reads session CSVs from every subfolder, including ones named after a profile from older versions of the app.
+
 When you choose a folder or click **Reload**, any existing `profiles.json` and `plans.json` in it replace what the browser has. If a file is missing, the app creates it from what it has.
+
+**🕘 History** lists the sessions saved in this browser together with every session CSV in the data folder, so sessions recorded on another computer show up too when the folder is shared (e.g. through iCloud Drive or Dropbox). Zones for a session read from a file come from its profile as it is now. Calories are shown only when that profile is on this computer. **Delete selected** also deletes the session's CSV from the data folder.
 
 The data folder holds personal health data. If you keep it inside this repository, `.gitignore` already excludes `data/`.
 
@@ -119,7 +123,7 @@ Each zone runs from its own start up to 1 bpm below the next zone's start. Z5 ru
 
 Click **✎** next to the plan selector. You can't open it during a session.
 
-- **Choose a plan** in the dropdown. Rename it in the name field, or use **+ New**, **⧉ Duplicate** and **Delete**.
+- **Choose a plan** in the dropdown. It groups the plans by profile, with the shared plans first. Rename it in the name field, or use **+ New**, **⧉ Duplicate** and **Delete**.
 - **Active** sets the dates the plan is offered on (see [Scheduled plans](#scheduled-plans)). Leave both empty to offer it every day.
 - **For** shares the plan with all profiles, or links it to one profile (see [Plans for one profile](#plans-for-one-profile)).
 - **Segments** are one row each: label, duration (`m:ss` or seconds), target type and target, cadence, note and warm-up flag.
@@ -170,14 +174,14 @@ A coach can write a plan for an exact day or a span of days with `from` and `to`
 { "id": "holiday-base", "name": "Holiday base week", "from": "2026-12-24", "to": "2027-01-01", "segments": [ … ] }
 ```
 
-The plan dropdown lists today's scheduled plans first (under **Today**), then the plans for any day. Plans for other dates are hidden. Choose **Show all plans…** at the bottom of the list to see them too (under **Other dates**, with their dates), and **Show only today's plans** to hide them again.
+The plan dropdown lists today's scheduled plans first (under **Today**), then the plans for any day. Plans for other dates are hidden. Choose **Show all plans…** at the bottom of the list to see them too (under **Other dates**), and **Show only today's plans** to hide them again. Scheduled plans show their day and date before the name, e.g. `Mon 28 Dec · Monday intervals (40 min)`.
 If the selected plan isn't for today, the app switches to today's first scheduled plan, or to a free session.
 
 ### Plans for one profile
 
 Set `"profile": "Anna"` and the plan is offered only when the profile named Anna is selected. Other profiles don't see it, even with **Show all plans**. Plans without `profile` are shared. This combines with `from` / `to`, so a coach can write a dated plan for each athlete in one `plans.json`.
 
-The link is the profile's name, so renaming the profile hides its plans until you update `profile` (or pick the profile again under **For** in the plan editor). The plan editor lists every plan, and shows which profile each one is for.
+The link is the profile's name, so renaming the profile hides its plans until you update `profile` (or pick the profile again under **For** in the plan editor). The plan editor lists every plan, grouped by profile, with the shared plans first.
 
 ### Segment fields
 

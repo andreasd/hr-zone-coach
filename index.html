@@ -350,15 +350,17 @@
 <dialog id="planDlg">
   <h2>Plan editor</h2>
   <div class="pe-top">
-    <select id="peSel" title="Plan to edit"></select>
-    <input id="peName" type="text" placeholder="Plan name" style="flex:1;min-width:240px">
-    <label title="Dates this plan is offered on, both included. Leave empty to offer it every day.">Active
-      <input id="peFrom" type="date"> to <input id="peTo" type="date"></label>
-    <label title="Shared plans are offered to every profile. A plan for one profile is hidden from the others.">For
-      <select id="peProfile"></select></label>
+    <select id="peSel" title="Plan to edit" style="flex:1;min-width:240px"></select>
     <button id="peNew">+ New</button>
     <button id="peDup">⧉ Duplicate</button>
     <button id="peDel" class="danger">Delete</button>
+  </div>
+  <div class="pe-top">
+    <input id="peName" type="text" placeholder="Plan name" title="Plan name" style="flex:1;min-width:240px">
+    <label title="Shared plans are offered to every profile. A plan for one profile is hidden from the others.">For
+      <select id="peProfile"></select></label>
+    <label title="Dates this plan is offered on, both included. Leave empty to offer it every day.">Active
+      <input id="peFrom" type="date"> to <input id="peTo" type="date"></label>
   </div>
   <div class="pe-wrap">
     <table class="pe">
@@ -385,7 +387,7 @@
     In the folder:<br>
     <code>profiles.json</code>: your profiles, saved whenever you edit one.<br>
     <code>plans.json</code>: workout plans. Edit it in a text editor, then click <b>Reload</b>. The format, including narrowed targets (<code>within</code>, <code>pct</code>, <code>bpm</code>), is documented in the <a href="https://github.com/ysoldak/hr-zone-coach#readme" target="_blank" rel="noopener">README</a>.<br>
-    <code>&lt;profile&gt;/&lt;date_time&gt;.csv</code>: one file per finished session.<br>
+    <code>&lt;profile id&gt;/&lt;date_time&gt;.csv</code>: one file per finished session, in a folder per profile (named by its id, so renaming a profile is fine).<br>
     If the folder already has profiles.json or plans.json, those files are used. Otherwise the app creates them.
   </p>
   <div class="actions">
@@ -484,6 +486,7 @@
 <!-- History dialog -->
 <dialog id="histDlg">
   <h2>History</h2>
+  <p id="histNote" class="hint" style="color:var(--muted);font-size:13px;margin:0 0 8px"></p>
   <div id="histList"></div>
   <div id="histDetail"></div>
   <div class="actions">
@@ -616,9 +619,9 @@ const isScheduled = p => !!(p.from || p.to);
 // "profile": a profile's name (case ignored) or id. Such a plan is offered to that profile only; without it the plan is shared.
 const planForProfile = (pl, pr) => !pl.profile || pl.profile === pr.id || pl.profile.trim().toLowerCase() === pr.name.trim().toLowerCase();
 const planActive = (p, day = dayStr()) => (!p.from || p.from <= day) && (!p.to || day <= p.to);
-function fmtWindow(p, day = dayStr()) {   // "21 Dec", "21 Dec – 3 Jan", "from 21 Dec", "until 3 Jan" (year shown when not this year)
+function fmtWindow(p, day = dayStr()) {   // "Mon 21 Dec", "Mon 21 Dec – Sun 3 Jan", "from Mon 21 Dec", "until Sun 3 Jan" (year shown when not this year)
   const f = v => { const [y, m, d] = v.split('-').map(Number);
-    return new Date(y, m - 1, d).toLocaleDateString([], { day: 'numeric', month: 'short', ...(v.slice(0, 4) !== day.slice(0, 4) ? { year: 'numeric' } : {}) }); };
+    return new Date(y, m - 1, d).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', ...(v.slice(0, 4) !== day.slice(0, 4) ? { year: 'numeric' } : {}) }); };
   return p.from && p.to ? (p.from === p.to ? f(p.from) : `${f(p.from)} – ${f(p.to)}`) : p.from ? 'from ' + f(p.from) : p.to ? 'until ' + f(p.to) : '';
 }
 const fmtDur = d => `${Math.floor(d / 60)}:${String(d % 60).padStart(2, '0')}`;
@@ -831,7 +834,7 @@ function fillPlanSel() {
     state.planId = (today[0] || FREE_PLAN).id; session.plan = null; lastBlockIdx = -1; saveState();
   }
   const opt = p => { const e = applyWarmup(p, warmMode()), w = fmtWindow(p, day);
-    return `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}${p.segs.length ? ` (${Math.round(planTotal(e) / 60)} min)` : ''}${w ? ' · ' + escapeHtml(w) : ''}</option>`; };
+    return `<option value="${escapeHtml(p.id)}">${w ? escapeHtml(w) + ' · ' : ''}${escapeHtml(p.name)}${p.segs.length ? ` (${Math.round(planTotal(e) / 60)} min)` : ''}</option>`; };
   const group = (label, list) => list.length ? `<optgroup label="${label}">${list.map(opt).join('')}</optgroup>` : '';
   $('planSel').innerHTML = opt(FREE_PLAN) + (today.length ? group('Today', today) + group('Any day', always) : always.map(opt).join(''))
     + (all ? group('Other dates', other) : '')
@@ -1635,13 +1638,86 @@ $('sTest').onclick = () => {          // test with the values in the dialog, bef
 };
 
 // ---------- history dialog ----------
+// History lists the sessions kept in this browser and the session CSVs in the data folder (<profile>/<date>.csv), merged by session id.
 function loadSessions() { try { return JSON.parse(localStorage.getItem(LS_SESS)) || []; } catch { return []; } }
-let selSess = null;
+let selSess = null, diskSess = [], diskFiles = new Map(), diskNote = '';
+const diskCache = new Map();   // "<folder>/<file>" -> { mod, size, rec }: a file is parsed again only when it changes
+function allSessions() {
+  const local = loadSessions(), ids = new Set(local.map(s => s.id));
+  return [...local, ...diskSess.filter(s => !ids.has(s.id))].sort((a, b) => b.start - a.start);
+}
+function parseCsv(text) {   // RFC 4180: quoted fields may hold commas, quotes ("") and line breaks
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c !== '"') f += c; else if (text[i + 1] === '"') { f += '"'; i++; } else q = false; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; }
+    else f += c;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  return rows;
+}
+// A session CSV -> a History record. The file has no zone bounds, so they come from the session's profile as it is now
+// (or, for a profile not on this computer, from the file's max HR / LT2 with default zones); calories need that profile.
+function sessionFromCsv(text) {
+  const [head, ...rows] = parseCsv(text).filter(r => r.length > 1);
+  if (!head || !rows.length) return null;
+  const col = Object.fromEntries(head.map((h, i) => [h.trim(), i])), get = (r, k) => (col[k] == null ? '' : r[col[k]] ?? '').trim();
+  if (['session_id', 'timestamp', 'elapsed_s', 'hr'].some(k => col[k] == null)) return null;
+  const num = v => v === '' || !Number.isFinite(+v) ? null : +v, r0 = rows[0], last = rows[rows.length - 1];
+  const known = state.profiles.find(x => x.id === get(r0, 'profile_id')) || state.profiles.find(x => x.name === get(r0, 'profile_name'));
+  const method = ['max', 'hrr', 'lt2'].includes(get(r0, 'zone_method')) ? get(r0, 'zone_method') : 'max';
+  const p = known || { ...defaultProfile(get(r0, 'profile_name')), maxAuto: false, max: num(get(r0, 'max_hr_setting')) || 180,
+    method, lt2: num(get(r0, 'lt2_hr')), zones: METHOD_PCTS[method].map((from, i) => ({ name: METHOD_NAMES[method][i], from })) };
+  const b = zoneBounds(p), hr = [], zoneSecs = [0, 0, 0, 0, 0, 0], blk = [], src = new Set();
+  let bi = -1, prev, kcal = 0;
+  for (const r of rows) {
+    const v = num(get(r, 'hr')), label = get(r, 'block');
+    hr.push(v);
+    if (v) { const z = num(get(r, 'zone')); zoneSecs[z != null && z >= 0 && z <= 5 ? z : zoneOf(v, b)]++; kcal += kcalPerMin(v, p) / 60; }
+    if (label !== prev) { bi++; prev = label; }
+    blk.push({ i: bi, label, lo: num(get(r, 'target_lo')), hi: num(get(r, 'target_hi')) });
+    if (get(r, 'source')) src.add(get(r, 'source'));
+  }
+  const duration = num(get(last, 'elapsed_s')) || rows.length, start = Date.parse(get(r0, 'timestamp')) - (num(get(r0, 'elapsed_s')) || 1) * 1000;
+  if (!Number.isFinite(start)) return null;
+  const vals = hr.filter(v => v);
+  return { id: get(r0, 'session_id'), start, end: Date.parse(get(last, 'timestamp')) || start + duration * 1000, duration,
+    profile: get(r0, 'profile_name'), profileId: get(r0, 'profile_id'), plan: get(r0, 'plan') || null,
+    bounds: b, zoneNames: p.zones.map(z => z.name), hr, zoneSecs,
+    avg: vals.length ? Math.round(vals.reduce((a, c) => a + c, 0) / vals.length) : null, max: vals.length ? Math.max(...vals) : null,
+    kcal: known ? Math.round(kcal) : null, band: compressBand(blk), source: [...src].join(', ') || null };
+}
+async function loadDiskSessions() {   // called from a click: may ask for folder permission
+  if (!dirHandle) { diskNote = 'Showing sessions saved in this browser. Choose a 📁 data folder to also see its session files.'; return; }
+  if (!await ensureDirPermission()) { diskNote = `No permission to read ${dirHandle.name}: showing sessions saved in this browser only.`; return; }
+  const found = [], files = new Map(); let bad = 0;
+  try {
+    for await (const [dname, dh] of dirHandle.entries()) {
+      if (dh.kind !== 'directory') continue;
+      for await (const [fname, fh] of dh.entries()) {
+        if (fh.kind !== 'file' || !/\.csv$/i.test(fname)) continue;
+        try {
+          const f = await fh.getFile(), key = dname + '/' + fname, c = diskCache.get(key);
+          const rec = c && c.mod === f.lastModified && c.size === f.size ? c.rec : sessionFromCsv(await f.text());
+          diskCache.set(key, { mod: f.lastModified, size: f.size, rec });
+          if (rec) { found.push(rec); files.set(rec.id, { dir: dh, name: fname }); } else bad++;
+        } catch { bad++; }
+      }
+    }
+  } catch (e) { diskNote = `Could not read ${dirHandle.name}: ${e.message}`; return; }
+  diskSess = found; diskFiles = files;
+  diskNote = `Showing sessions saved in this browser and ${found.length} session file${found.length === 1 ? '' : 's'} in ${dirHandle.name}.`
+    + (bad ? ` ${bad} file${bad === 1 ? '' : 's'} could not be read.` : '');
+}
 function renderHistory() {
-  const all = loadSessions();
-  $('histList').innerHTML = all.length ? all.map(s => `<div class="hrow ${s.id === selSess ? 'sel' : ''}" data-id="${s.id}">
+  const all = allSessions();
+  $('histNote').textContent = diskNote;
+  $('histList').innerHTML = all.length ? all.map(s => `<div class="hrow ${s.id === selSess ? 'sel' : ''}" data-id="${escapeHtml(s.id)}">
     <span>${new Date(s.start).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} · ${escapeHtml(s.profile)}${s.plan ? ' · ' + escapeHtml(s.plan) : ''}${s.source ? ` <span style="color:var(--muted)">· ${escapeHtml(s.source)}</span>` : ''}</span>
-    <span>${fmtTime(s.duration)}</span><span>avg ${s.avg ?? '–'}</span><span>max ${s.max ?? '–'}</span><span>${s.kcal} kcal</span></div>`).join('')
+    <span>${fmtTime(s.duration)}</span><span>avg ${s.avg ?? '–'}</span><span>max ${s.max ?? '–'}</span><span>${s.kcal ?? '–'} kcal</span></div>`).join('')
     : '<p style="color:var(--muted)">No sessions yet. Start one from the main screen; sessions shorter than 30 s are not saved.</p>';
   $('histList').querySelectorAll('.hrow').forEach(r => r.onclick = () => { selSess = r.dataset.id; renderHistory(); });
   const s = all.find(x => x.id === selSess);
@@ -1650,18 +1726,27 @@ function renderHistory() {
   const tot = s.zoneSecs.reduce((a, b) => a + b, 0) || 1;
   $('histDetail').innerHTML = `<canvas id="hChart"></canvas><div style="display:flex;gap:16px;margin-top:8px;flex-wrap:wrap">` +
     s.zoneSecs.map((v, i) => v || i ? `<span><span class="sw" style="background:${ZONE_COLORS[i]}"></span>${i ? 'Z' + i + ' ' + escapeHtml(s.zoneNames[i - 1]) : '<Z1'}: ${fmtTime(v)} (${Math.round(v / tot * 100)}%)</span>` : '').join('') + '</div>';
-  requestAnimationFrame(() => drawChart($('hChart'), s.hr, s.bounds, { band: s.band.length ? s.band : null }));
+  requestAnimationFrame(() => drawChart($('hChart'), s.hr, s.bounds, { band: s.band?.length ? s.band : null }));
 }
-$('histBtn').onclick = () => { renderHistory(); $('histDlg').showModal(); };
+$('histBtn').onclick = () => {
+  if (dirHandle) diskNote = `Reading session files in ${dirHandle.name}…`;
+  renderHistory(); $('histDlg').showModal();
+  loadDiskSessions().then(() => { if ($('histDlg').open) renderHistory(); });
+};
 $('aboutBtn').onclick = () => $('aboutDlg').showModal();
 $('aboutClose').onclick = () => $('aboutDlg').close();
 $('hClose').onclick = () => $('histDlg').close();
-$('hDelete').onclick = () => {
-  if (!confirm('Delete this session?')) return;
+$('hDelete').onclick = async () => {
+  const f = diskFiles.get(selSess);
+  if (!confirm(f ? `Delete this session?\n\nIts file ${f.dir.name}/${f.name} is deleted from the data folder too.` : 'Delete this session?')) return;
+  if (f) {
+    try { await f.dir.removeEntry(f.name); } catch (e) { toast('Could not delete the session file: ' + e.message, true); return; }
+    diskFiles.delete(selSess); diskSess = diskSess.filter(s => s.id !== selSess);
+  }
   localStorage.setItem(LS_SESS, JSON.stringify(loadSessions().filter(s => s.id !== selSess))); selSess = null; renderHistory();
 };
 $('hExport').onclick = () => {
-  const s = loadSessions().find(x => x.id === selSess); if (!s) return;
+  const s = allSessions().find(x => x.id === selSess); if (!s) return;
   const t0 = new Date(s.start);
   const rows = ['time,elapsed_s,hr,zone', ...s.hr.map((v, i) => `${new Date(+t0 + i * 1000).toISOString()},${i + 1},${v ?? ''},${v ? zoneOf(v, s.bounds) : ''}`)];
   const a = document.createElement('a');
@@ -1713,7 +1798,8 @@ const isoLocal = ms => { const d = new Date(ms), o = -d.getTimezoneOffset(), pad
 const safeName = n => n.trim().replace(/[^\p{L}\p{N}_-]+/gu, '_').replace(/^_+|_+$/g, '') || 'profile';
 async function saveSessionCsv(rec, p, extra) {
   const stamp = isoLocal(rec.start).slice(0, 19).replace('T', '_').replace(/:/g, '-');
-  const folder = safeName(p.name), fname = `${stamp}.csv`, age = ageOf(p, new Date(rec.start));
+  // sessions go in a folder named after the profile id, so renaming a profile keeps its sessions together
+  const folder = safeName(p.id), fname = `${stamp}.csv`, age = ageOf(p, new Date(rec.start));
   const lines = [csvRow(['timestamp', 'elapsed_s', 'session_id', 'profile_id', 'profile_name', 'age', 'max_hr_setting', 'zone_method', 'lt2_hr', 'plan', 'block',
     'target_lo', 'target_hi', 'hr', 'zone', 'source'])];
   rec.hr.forEach((v, i) => {
@@ -1727,12 +1813,12 @@ async function saveSessionCsv(rec, p, extra) {
       const sub = await dirHandle.getDirectoryHandle(folder, { create: true });
       const w = await (await sub.getFileHandle(fname, { create: true })).createWritable();
       await w.write(detail); await w.close();
-      toast(`Saved: ${dirHandle.name}/${folder}/${fname}`);
+      toast(`Saved ${p.name}’s session to ${dirHandle.name}: ${folder}/${fname}`);
       return;
     } catch (e) { toast('Could not write to folder (' + e.message + '). Downloading instead.', true); }
   }
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([detail], { type: 'text/csv' })); a.download = `${folder}_${fname}`; a.click();
+  a.href = URL.createObjectURL(new Blob([detail], { type: 'text/csv' })); a.download = `${safeName(p.name)}_${fname}`; a.click();
   if (!dirHandle) toast('Session downloaded. Choose a 📁 Data folder to save sessions automatically.');
 }
 // ---- profiles.json / plans.json in the data folder ----
@@ -1850,7 +1936,18 @@ const edPlanJson = ep => ({ id: ep.id, name: ep.name.trim(), ...(ep.from ? { fro
   ...(ep.profile ? { profile: ep.profile } : {}), segments: ep.rows.map(rowToJson) });
 // a linked plan's profile as it is named now (the link may be a profile id), or the link itself when no such profile is here
 const profileLabel = link => (state.profiles.find(pr => planForProfile({ profile: link }, pr)) || { name: link }).name;
-const peOptText = p => [p.name || '(unnamed)', p.profile ? 'for ' + profileLabel(p.profile) : '', fmtWindow(p)].filter(Boolean).join(' · ');
+const peOptText = p => [fmtWindow(p), p.name || '(unnamed)'].filter(Boolean).join(' · ');
+// plan dropdown grouped by profile: shared plans first, then each profile, then links to profiles that aren't here
+function fillPeSel() {
+  const opt = (p, i) => `<option value="${i}">${escapeHtml(peOptText(p))}</option>`;
+  const items = ed.plans.map((p, i) => ({ p, i, who: p.profile ? profileLabel(p.profile) : '' }));
+  const known = state.profiles.map(pr => pr.name), names = [...known, ...new Set(items.map(x => x.who).filter(w => w && !known.includes(w)))];
+  const group = (label, list) => list.length ? `<optgroup label="${escapeHtml(label)}">${list.map(x => opt(x.p, x.i)).join('')}</optgroup>` : '';
+  $('peSel').innerHTML = group('Shared', items.filter(x => !x.who))
+    + names.map(n => group(known.includes(n) ? n : n + ' (no such profile here)', items.filter(x => x.who === n))).join('');
+  $('peSel').value = ed.cur;
+}
+const peOptUpdate = () => { const o = $('peSel').querySelector(`option[value="${ed.cur}"]`); if (o) o.textContent = peOptText(ed.plans[ed.cur]); };
 function uniquePlanId(name) {
   const base = (name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'plan').slice(0, 40);
   const used = new Set(['free', ...ed.plans.map(p => p.id)]);
@@ -1875,8 +1972,7 @@ function newPlan() {
 }
 function peRender() {
   const ep = ed.plans[ed.cur];
-  $('peSel').innerHTML = ed.plans.map((p, i) => `<option value="${i}">${escapeHtml(peOptText(p))}</option>`).join('');
-  $('peSel').value = ed.cur;
+  fillPeSel();
   $('peName').value = ep ? ep.name : '';
   $('peFrom').value = ep ? ep.from : ''; $('peTo').value = ep ? ep.to : '';
   // options: shared, every profile by name, and a link to a profile that isn't here (kept as it is)
@@ -1980,10 +2076,10 @@ $('peAdd').onclick = () => {
   $('peRows').lastElementChild?.querySelector('input')?.focus();
 };
 $('peSel').onchange = e => { ed.cur = +e.target.value; peRender(); };
-$('peName').oninput = e => { ed.plans[ed.cur].name = e.target.value; $('peSel').options[ed.cur].textContent = peOptText(ed.plans[ed.cur]); peRefresh(); };
-$('peProfile').onchange = e => { ed.plans[ed.cur].profile = e.target.value; $('peSel').options[ed.cur].textContent = peOptText(ed.plans[ed.cur]); };
+$('peName').oninput = e => { ed.plans[ed.cur].name = e.target.value; peOptUpdate(); peRefresh(); };
+$('peProfile').onchange = e => { ed.plans[ed.cur].profile = e.target.value; fillPeSel(); };
 $('peFrom').oninput = $('peTo').oninput = e => {
-  ed.plans[ed.cur][e.target.id === 'peFrom' ? 'from' : 'to'] = e.target.value; $('peSel').options[ed.cur].textContent = peOptText(ed.plans[ed.cur]); peRefresh(); };
+  ed.plans[ed.cur][e.target.id === 'peFrom' ? 'from' : 'to'] = e.target.value; peOptUpdate(); peRefresh(); };
 $('peNew').onclick = () => { newPlan(); peRender(); $('peName').select(); };
 $('peDup').onclick = () => {
   const src = ed.plans[ed.cur], name = src.name + ' (copy)';
