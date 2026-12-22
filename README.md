@@ -25,7 +25,7 @@ There's nothing to install, no account and no server. It's one `index.html` file
    If Chrome refuses Bluetooth or folder access for a page opened as a file, serve it locally instead:
    `python3 -m http.server` in this folder, then open <http://localhost:8000>.
 2. The app opens ready to use, with a starter profile (male, 40 years old, zones from % of max HR). Set your own date of birth, sex, weight and zones any time with **✎** next to the profile. To keep profiles, plans and sessions as files, click **📁** and choose a data folder; if you've used the app before, choose your existing folder to load your profiles and plans. Folder storage needs Chrome or Edge on a computer. On tablets, phones, Safari and Firefox, settings stay in the browser and sessions are downloaded as CSV files.
-3. **Connect** pairs the strap. The strap must not be connected to another app at the same time.
+3. **Connect** pairs the strap. Some straps accept only one Bluetooth connection, so disconnect them from other apps first. Others accept more: the Polar H10 takes two (per Polar's manual), Wahoo's current TICKR up to three ([source](https://beatcast.app/guides/heart-rate-strap-two-devices.html)).
    No strap? Click **▾** next to Connect and choose **Connect simulated HR monitor**: a pretend monitor with a realistic simulated athlete. It only supplies the heart rate, so you still press **▶ Start**.
 4. Choose a **profile** and a **plan**, then press **▶ Start** (or Space).
    Keys: **Space** starts, pauses or resumes. **Enter** advances to the next plan block. Press it several times to jump ahead, e.g. straight to the cool-down. The ⏭ button next to the block countdown does the same.
